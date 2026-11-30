@@ -1,0 +1,15 @@
+version: 2
+
+models:
+  - name: fct_complaints_by_borough_month
+    description: "NYC 311 taxi/FHV complaints joined to Yellow + FHVHV pickup trip counts at borough + month grain."
+    columns:
+      - name: borough
+        data_tests:
+          - not_null
+      - name: month
+        data_tests:
+          - not_null
+      - name: complaint_count
+        data_tests:
+          - not_null
