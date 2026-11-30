@@ -13,3 +13,16 @@ models:
       - name: complaint_count
         data_tests:
           - not_null
+
+  - name: fct_complaints_by_type_hour
+    description: "NYC 311 taxi/FHV complaints by complaint_type and hour of day joined to total Yellow + FHVHV pickup volume."
+    columns:
+      - name: complaint_type
+        data_tests:
+          - not_null
+      - name: hour_of_day
+        data_tests:
+          - not_null
+      - name: complaint_count
+        data_tests:
+          - not_null
