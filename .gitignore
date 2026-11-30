@@ -1,0 +1,14 @@
+target/
+dbt_packages/
+logs/
+data/
+.venv/
+__pycache__/
+.DS_Store
+.user.yml
+*.duckdb
+*.duckdb.wal
+.agents/
+AGENTS.md
+notes/
+quickref.md

@@ -1,0 +1,81 @@
+version: 2
+
+models:
+  - name: stg_taxi_zones
+    description: "Cleaned NYC TLC taxi zone lookup."
+    columns:
+      - name: location_id
+        data_tests:
+          - not_null
+          - unique
+
+  - name: stg_311_complaints
+    description: "Cleaned NYC 311 taxi and FHV complaints."
+    columns:
+      - name: complaint_id
+        data_tests:
+          - not_null
+          - unique
+      - name: complaint_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - "Taxi Complaint"
+                  - "For Hire Vehicle Complaint"
+                  - "Green Taxi Complaint"
+                  - "Taxi Report"
+                  - "For Hire Vehicle Report"
+                  - "Green Taxi Report"
+                  - "Dispatched Taxi Complaint"
+                  - "FHV Licensee Complaint"
+                  - "Taxi Licensee Complaint"
+
+  - name: stg_yellow_trips
+    description: "Cleaned Yellow Taxi trips."
+    columns:
+      - name: pickup_datetime
+        data_tests:
+          - not_null
+      - name: dropoff_datetime
+        data_tests:
+          - not_null
+      - name: pickup_location_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_taxi_zones')
+                field: location_id
+      - name: dropoff_location_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_taxi_zones')
+                field: location_id
+
+  - name: stg_fhvhv_trips
+    description: "Cleaned FHVHV trips."
+    columns:
+      - name: pickup_datetime
+        data_tests:
+          - not_null
+      - name: dropoff_datetime
+        data_tests:
+          - not_null
+      - name: pickup_location_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_taxi_zones')
+                field: location_id
+      - name: dropoff_location_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_taxi_zones')
+                field: location_id

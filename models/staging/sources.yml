@@ -1,0 +1,26 @@
+version: 2
+
+sources:
+  - name: nyc_tlc
+    description: "Raw NYC TLC trip Parquet files and taxi zone lookup CSV in data/."
+    tables:
+      - name: yellow_trips
+        description: "Monthly Yellow Taxi trip records (Parquet)."
+        meta:
+          external_location: "read_parquet('data/yellow_tripdata_*.parquet')"
+      - name: fhvhv_trips
+        description: "Monthly High-Volume For-Hire Vehicle trip records (Parquet)."
+        meta:
+          external_location: "read_parquet('data/fhvhv_tripdata_*.parquet')"
+      - name: taxi_zones
+        description: "NYC TLC taxi zone lookup table (CSV)."
+        meta:
+          external_location: "read_csv_auto('data/taxi_zone_lookup.csv', header=true)"
+
+  - name: nyc_311
+    description: "Filtered NYC 311 taxi/FHV service requests exported from Socrata (erm2-nwe9)."
+    tables:
+      - name: taxi_complaints
+        description: "Monthly filtered 311 taxi and FHV complaint/report records (CSV)."
+        meta:
+          external_location: "read_csv_auto('data/311_taxi_*.csv', header=true)"

@@ -1,0 +1,19 @@
+select
+    cast(unique_key as bigint) as complaint_id,
+    cast(created_date as timestamp) as created_datetime,
+    cast(closed_date as timestamp) as closed_datetime,
+    cast(agency as varchar) as agency,
+    cast(complaint_type as varchar) as complaint_type,
+    cast(descriptor as varchar) as descriptor,
+    cast(descriptor_2 as varchar) as descriptor_2,
+    cast(location_type as varchar) as location_type,
+    cast(incident_zip as varchar) as incident_zip,
+    cast(borough as varchar) as borough,
+    cast(status as varchar) as status,
+    cast(open_data_channel_type as varchar) as open_data_channel_type,
+    cast(vehicle_type as varchar) as vehicle_type,
+    cast(taxi_company_borough as varchar) as taxi_company_borough,
+    cast(taxi_pick_up_location as varchar) as taxi_pick_up_location,
+    cast(latitude as double) as latitude,
+    cast(longitude as double) as longitude
+from {{ source('nyc_311', 'taxi_complaints') }}
