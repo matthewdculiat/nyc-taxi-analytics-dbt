@@ -26,3 +26,17 @@ models:
       - name: complaint_count
         data_tests:
           - not_null
+
+  - name: fct_monthly_trend
+    description: "Monthly trip volume, trips per day, 311 complaint rates per 100k trips, and matching-denominator FHV complaint rates."
+    columns:
+      - name: month
+        data_tests:
+          - not_null
+          - unique
+      - name: total_trips
+        data_tests:
+          - not_null
+      - name: total_complaints
+        data_tests:
+          - not_null

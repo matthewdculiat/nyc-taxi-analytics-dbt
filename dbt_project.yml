@@ -29,6 +29,10 @@ clean-targets:         # directories to be removed by `dbt clean`
 # In this example config, we tell dbt to build all models in the example/
 # directory as views. These settings can be overridden in the individual model
 # files using the `{{ config(...) }}` macro.
+vars:
+  trend_start: '2025-01-01'
+  trend_end: '2025-03-01'
+
 models:
   nyc_taxi_analytics:
     staging:
