@@ -34,7 +34,9 @@ Built marts:
 
 **Finding (Jan–Mar 2025):** February's raw trip total (`22.91M`) looks lower than January (`23.87M`), but normalizing by `days_in_month` shows February actually had the highest daily ride pace (**818,131 trips/day** vs **770,020** in Jan and **795,873** in Mar). Overall 311 complaint rates stayed roughly flat (**8.97–9.11** per 100k trips across Q1), with FHV-specific complaints peaking in February at **7.62** per 100k FHVHV trips.
 
-**Known limitation:** 311 `created_date` reflects when a complaint was *filed*, not when the ride occurred. Because riders can submit complaints days after a trip, rides near month-end (e.g., March 30–31) may be undercounted in that month's complaint total and spill into the following month.
+**Known limitations:**
+- **311 filing lag:** 311 `created_date` reflects when a complaint was *filed*, not when the ride occurred. Because riders can submit complaints days after a trip, rides near month-end (e.g., March 30–31) may be undercounted in that month's complaint total and spill into the following month.
+- **Congestion Relief Zone (below 60th St) boundary:** `taxi_zone_lookup.csv` has no CBD flag, so `seeds/congestion_zone_ids.csv` defines an explicit 38-zone Manhattan allowlist south of 60th St. Validated on Jan–Mar 2025 trips, all 38 allowlisted zones have an 86.1%–96.6% `cbd_congestion_fee > 0` share (~95% practical ceiling because Jan 1–4 preceded the 2025-01-05 launch). Six borderline zones along 59th–60th St — `Central Park` (43), `Lenox Hill East` (140), `Lenox Hill West` (141), `Lincoln Square East` (142), `Lincoln Square West` (143), and `Upper East Side South` (237) — sit outside the allowlist but show 42.6%–66.5% fee share because the toll applies upon *entering or traveling within* the CBD, so northbound-origin trips heading south into Midtown still incur the fee.
 
 ## Stack
 

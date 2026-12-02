@@ -40,3 +40,51 @@ models:
       - name: total_complaints
         data_tests:
           - not_null
+
+  - name: fct_trips_by_month_hour
+    description: >-
+      Trip volume, daily pace (normalized by actual weekday/weekend days in each month),
+      and average duration by month, hour_of_day, day_type, service, and congestion-zone relation.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - month
+              - hour_of_day
+              - day_type
+              - service
+              - zone_relation
+    columns:
+      - name: month
+        data_tests:
+          - not_null
+      - name: hour_of_day
+        data_tests:
+          - not_null
+      - name: day_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["weekday", "weekend"]
+      - name: service
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["yellow", "fhvhv"]
+      - name: zone_relation
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["within", "entering", "leaving", "outside"]
+      - name: trips
+        data_tests:
+          - not_null
+      - name: trips_per_day
+        data_tests:
+          - not_null
+      - name: avg_duration_minutes
+        data_tests:
+          - not_null

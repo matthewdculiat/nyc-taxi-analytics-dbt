@@ -1,0 +1,30 @@
+version: 2
+
+seeds:
+  - name: congestion_zone_ids
+    description: >-
+      Explicit allowlist of 38 Manhattan taxi zones fully or mostly south of 60th St
+      (Congestion Relief Zone). Validated against Jan-Mar 2025 trips: all 38 zones show
+      86.1%-96.6% cbd_congestion_fee > 0 share (~95% practical ceiling because Jan 1-4
+      preceded the 2025-01-05 start). Six borderline zones along 59th-60th St are excluded
+      and show 42.6%-66.5% fee share due to pickups crossing south into the zone:
+      Central Park (43), Lenox Hill East (140), Lenox Hill West (141),
+      Lincoln Square East (142), Lincoln Square West (143), Upper East Side South (237).
+      Limitation: the fee applies upon entering or traveling within the CBD, so pickup-only
+      flags miss trips entering from outside, whereas pickup+dropoff zone_relation captures
+      both origin and destination.
+    columns:
+      - name: location_id
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_taxi_zones')
+                field: location_id
+      - name: zone_name
+        data_tests:
+          - not_null
+      - name: source_note
+        data_tests:
+          - not_null
