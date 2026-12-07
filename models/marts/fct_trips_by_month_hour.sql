@@ -44,21 +44,32 @@ filtered_trips as (
     where pu_z.borough is not null
       and trim(pu_z.borough) != ''
       and pu_z.borough not in ('Unknown', 'N/A')
-      and cast(date_trunc('month', t.pickup_datetime) as date)
-          between cast('{{ var("trend_start", "2025-01-01") }}' as date)
-              and cast('{{ var("trend_end", "2025-03-01") }}' as date)
+      and cast(date_trunc('month', t.pickup_datetime) as date) in (
+          {% for m in var("analysis_months") %}
+          cast('{{ m }}' as date){% if not loop.last %},{% endif %}
+          {% endfor %}
+      )
+),
+
+month_starts as (
+    select unnest(array[
+        {% for m in var("analysis_months") %}
+        cast('{{ m }}' as date){% if not loop.last %},{% endif %}
+        {% endfor %}
+    ]) as month
 ),
 
 calendar_days as (
     select
-        cast(date_trunc('month', day_date) as date) as month,
+        ms.month,
         case
-            when extract(isodow from day_date) in (6, 7) then 'weekend'
+            when extract(isodow from cal.day_date) in (6, 7) then 'weekend'
             else 'weekday'
         end as day_type
-    from generate_series(
-        cast('{{ var("trend_start", "2025-01-01") }}' as date),
-        cast('{{ var("trend_end", "2025-03-01") }}' as date) + interval '1 month' - interval '1 day',
+    from month_starts as ms
+    cross join lateral generate_series(
+        ms.month,
+        ms.month + interval '1 month' - interval '1 day',
         interval '1 day'
     ) as cal(day_date)
 ),

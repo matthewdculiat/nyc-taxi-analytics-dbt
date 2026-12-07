@@ -5,9 +5,11 @@ with trips as (
         sum(fhvhv_trips) as fhvhv_trips,
         sum(total_trips) as total_trips
     from {{ ref('int_trips_by_borough_month') }}
-    where trip_month
-        between cast('{{ var("trend_start", "2025-01-01") }}' as date)
-            and cast('{{ var("trend_end", "2025-03-01") }}' as date)
+    where trip_month in (
+        {% for m in var("analysis_months") %}
+        cast('{{ m }}' as date){% if not loop.last %},{% endif %}
+        {% endfor %}
+    )
     group by 1
 ),
 
@@ -23,9 +25,11 @@ complaints as (
             )
         ) as fhv_complaints
     from {{ ref('stg_311_complaints') }}
-    where cast(date_trunc('month', created_datetime) as date)
-        between cast('{{ var("trend_start", "2025-01-01") }}' as date)
-            and cast('{{ var("trend_end", "2025-03-01") }}' as date)
+    where cast(date_trunc('month', created_datetime) as date) in (
+        {% for m in var("analysis_months") %}
+        cast('{{ m }}' as date){% if not loop.last %},{% endif %}
+        {% endfor %}
+    )
     group by 1
 )
 

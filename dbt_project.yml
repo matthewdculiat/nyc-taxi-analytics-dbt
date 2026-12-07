@@ -30,8 +30,13 @@ clean-targets:         # directories to be removed by `dbt clean`
 # directory as views. These settings can be overridden in the individual model
 # files using the `{{ config(...) }}` macro.
 vars:
-  trend_start: '2025-01-01'
-  trend_end: '2025-03-01'
+  analysis_months:
+    - '2024-01-01'
+    - '2024-02-01'
+    - '2024-03-01'
+    - '2025-01-01'
+    - '2025-02-01'
+    - '2025-03-01'
 
 models:
   nyc_taxi_analytics:

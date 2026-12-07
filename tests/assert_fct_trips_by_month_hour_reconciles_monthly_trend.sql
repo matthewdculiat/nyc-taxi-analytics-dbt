@@ -3,9 +3,11 @@ with hour_totals as (
         month,
         sum(trips) as hour_mart_trips
     from {{ ref('fct_trips_by_month_hour') }}
-    where month
-        between cast('{{ var("trend_start", "2025-01-01") }}' as date)
-            and cast('{{ var("trend_end", "2025-03-01") }}' as date)
+    where month in (
+        {% for m in var("analysis_months") %}
+        cast('{{ m }}' as date){% if not loop.last %},{% endif %}
+        {% endfor %}
+    )
     group by 1
 ),
 
@@ -14,9 +16,11 @@ monthly_totals as (
         month,
         total_trips
     from {{ ref('fct_monthly_trend') }}
-    where month
-        between cast('{{ var("trend_start", "2025-01-01") }}' as date)
-            and cast('{{ var("trend_end", "2025-03-01") }}' as date)
+    where month in (
+        {% for m in var("analysis_months") %}
+        cast('{{ m }}' as date){% if not loop.last %},{% endif %}
+        {% endfor %}
+    )
 )
 
 select

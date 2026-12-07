@@ -30,7 +30,7 @@ Raw files are stored locally in `data/` (gitignored) and queried directly by Duc
 Built marts:
 - `fct_complaints_by_borough_month`: 311 complaints joined to Yellow + FHVHV trips at `(borough, month)` grain.
 - `fct_complaints_by_type_hour`: 311 complaints by `(complaint_type, hour_of_day)` joined to 3-month hourly trip volume.
-- `fct_monthly_trend`: Q1 2025 monthly summary (`month`, `days_in_month`, `total_trips`, `trips_per_day`, `total_complaints`, `complaints_per_100k_trips`, and matching-denominator `fhv_complaints_per_100k_fhvhv_trips`), scoped via `trend_start` / `trend_end` dbt vars to exclude 25 stray out-of-range Yellow timestamps.
+- `fct_monthly_trend`: Q1 2024 & Q1 2025 monthly summary (`month`, `days_in_month`, `total_trips`, `trips_per_day`, `total_complaints`, `complaints_per_100k_trips`, and matching-denominator `fhv_complaints_per_100k_fhvhv_trips`), scoped via `analysis_months` dbt var to exclude stray out-of-range Yellow timestamps.
 
 **Finding (Jan–Mar 2025):** February's raw trip total (`22.91M`) looks lower than January (`23.87M`), but normalizing by `days_in_month` shows February actually had the highest daily ride pace (**818,131 trips/day** vs **770,020** in Jan and **795,873** in Mar). Overall 311 complaint rates stayed roughly flat (**8.97–9.11** per 100k trips across Q1), with FHV-specific complaints peaking in February at **7.62** per 100k FHVHV trips.
 

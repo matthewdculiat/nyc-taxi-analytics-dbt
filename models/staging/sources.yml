@@ -7,11 +7,11 @@ sources:
       - name: yellow_trips
         description: "Monthly Yellow Taxi trip records (Parquet)."
         meta:
-          external_location: "read_parquet('data/yellow_tripdata_*.parquet')"
+          external_location: "read_parquet('data/yellow_tripdata_*.parquet', union_by_name=true)"
       - name: fhvhv_trips
         description: "Monthly High-Volume For-Hire Vehicle trip records (Parquet)."
         meta:
-          external_location: "read_parquet('data/fhvhv_tripdata_*.parquet')"
+          external_location: "read_parquet('data/fhvhv_tripdata_*.parquet', union_by_name=true)"
       - name: taxi_zones
         description: "NYC TLC taxi zone lookup table (CSV)."
         meta:

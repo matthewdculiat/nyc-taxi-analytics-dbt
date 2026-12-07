@@ -1,14 +1,16 @@
 with complaints as (
     select
+        cast(extract(year from created_datetime) as integer) as year,
         complaint_type,
         cast(extract(hour from created_datetime) as integer) as hour_of_day,
         count(*) as complaint_count
     from {{ ref('stg_311_complaints') }}
-    group by 1, 2
+    group by 1, 2, 3
 ),
 
 trips as (
     select
+        pickup_year,
         pickup_hour,
         yellow_trips,
         fhvhv_trips,
@@ -17,6 +19,7 @@ trips as (
 )
 
 select
+    c.year,
     c.complaint_type,
     c.hour_of_day,
     c.complaint_count,
@@ -42,5 +45,6 @@ select
     ) as complaints_per_100k_matching_trips
 from complaints as c
 left join trips as t
-    on c.hour_of_day = t.pickup_hour
-order by c.complaint_count desc, c.complaint_type, c.hour_of_day
+    on c.year = t.pickup_year
+   and c.hour_of_day = t.pickup_hour
+order by c.year, c.complaint_count desc, c.complaint_type, c.hour_of_day
