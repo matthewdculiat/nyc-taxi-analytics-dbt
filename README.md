@@ -31,12 +31,20 @@ Built marts:
 - `fct_complaints_by_borough_month`: 311 complaints joined to Yellow + FHVHV trips at `(borough, month)` grain.
 - `fct_complaints_by_type_hour`: 311 complaints by `(complaint_type, hour_of_day)` joined to 3-month hourly trip volume.
 - `fct_monthly_trend`: Q1 2024 & Q1 2025 monthly summary (`month`, `days_in_month`, `total_trips`, `trips_per_day`, `total_complaints`, `complaints_per_100k_trips`, and matching-denominator `fhv_complaints_per_100k_fhvhv_trips`), scoped via `analysis_months` dbt var to exclude stray out-of-range Yellow timestamps.
+- `fct_trips_by_day_zone`: daily trip counts at `(trip_date, service, zone_relation, hour_of_day)` grain across `analysis_months` for date-window and ISO-week congestion-zone comparisons.
 
 **Finding (Jan–Mar 2025):** February's raw trip total (`22.91M`) looks lower than January (`23.87M`), but normalizing by `days_in_month` shows February actually had the highest daily ride pace (**818,131 trips/day** vs **770,020** in Jan and **795,873** in Mar). Overall 311 complaint rates stayed roughly flat (**8.97–9.11** per 100k trips across Q1), with FHV-specific complaints peaking in February at **7.62** per 100k FHVHV trips.
 
 **Known limitations:**
 - **311 filing lag:** 311 `created_date` reflects when a complaint was *filed*, not when the ride occurred. Because riders can submit complaints days after a trip, rides near month-end (e.g., March 30–31) may be undercounted in that month's complaint total and spill into the following month.
 - **Congestion Relief Zone (below 60th St) boundary:** `taxi_zone_lookup.csv` has no CBD flag, so `seeds/congestion_zone_ids.csv` defines an explicit 38-zone Manhattan allowlist south of 60th St. Validated on Jan–Mar 2025 trips, all 38 allowlisted zones have an 86.1%–96.6% `cbd_congestion_fee > 0` share (~95% practical ceiling because Jan 1–4 preceded the 2025-01-05 launch). Six borderline zones along 59th–60th St — `Central Park` (43), `Lenox Hill East` (140), `Lenox Hill West` (141), `Lincoln Square East` (142), `Lincoln Square West` (143), and `Upper East Side South` (237) — sit outside the allowlist but show 42.6%–66.5% fee share because the toll applies upon *entering or traveling within* the CBD, so northbound-origin trips heading south into Midtown still incur the fee.
+
+## Findings
+
+- **Congestion-zone entry (Q1 2024 → Q1 2025 weekdays, Jan 5–Mar 31):** Pooled Yellow + FHVHV trips entering the zone grew **+1.7%** YoY vs. **+5.6%** for trips outside the zone — a log difference-in-differences of **-0.038** (~4% relative). All **12** matched full ISO weeks (`W02`–`W13`) were negative (range **-0.011** to **-0.102**, median **-0.038**).
+- **Service substitution:** Within-zone trips shifted from FHVHV (**-4.6%**) toward Yellow (**+19.0%**), widest in late evenings (`8–11pm`: FHVHV **-9.7%**, Yellow **+31.5%**); the pooled entering gap remains after accounting for substitution.
+- **Caveats:** With one pre-toll period, parallel trends cannot be tested (an earlier baseline such as Q1 2023 is needed); neighboring weeks are not independent; Yellow had strong YoY growth for reasons outside this dataset; and holiday alignment shifts (MLK Day falls in `W03` in 2024 vs. `W04` in 2025). Consistent with a modest toll effect, not proof of causation.
+- **Reproducible SQL:** [`analyses/congestion_did_pooled.sql`](analyses/congestion_did_pooled.sql) and [`analyses/congestion_did_weekly.sql`](analyses/congestion_did_weekly.sql).
 
 ## Stack
 

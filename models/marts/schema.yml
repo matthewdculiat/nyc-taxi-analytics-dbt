@@ -91,3 +91,36 @@ models:
       - name: avg_duration_minutes
         data_tests:
           - not_null
+
+  - name: fct_trips_by_day_zone
+    description: "Daily trip counts by trip_date, service, congestion-zone relation, and hour_of_day across analysis_months."
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - trip_date
+              - service
+              - zone_relation
+              - hour_of_day
+    columns:
+      - name: trip_date
+        data_tests:
+          - not_null
+      - name: service
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["yellow", "fhvhv"]
+      - name: zone_relation
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["within", "entering", "leaving", "outside"]
+      - name: hour_of_day
+        data_tests:
+          - not_null
+      - name: trips
+        data_tests:
+          - not_null
