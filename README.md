@@ -1,58 +1,37 @@
-# NYC Taxi & FHV Analytics (dbt Core + DuckDB)
+# NYC Taxi & FHV Congestion Pricing Analytics
 
-Local analytics engineering portfolio project modeling public NYC Taxi & Limousine Commission (TLC) trip records alongside NYC 311 taxi and for-hire-vehicle (FHV) complaints using **dbt Core** and **DuckDB**.
+Did NYC's January 2025 Manhattan congestion toll change taxi and app-ride (Uber/Lyft) trips into the zone? This personal learning project models about 141M public NYC TLC trip records and NYC 311 complaints across Q1 2024 and Q1 2025 using **dbt Core 1.10** and **DuckDB** (local-only, zero cloud spend).
 
-## Project Question
+**Data sources:** [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) (Yellow & FHVHV monthly Parquet, Taxi Zone Lookup CSV) and [NYC 311 Service Requests](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9) (Socrata `erm2-nwe9`).
 
-**Where and when do NYC taxi and FHV complaints spike relative to trip volume, what trip conditions line up with them, and what should the TLC or an operator do about it?**
+## Key finding
 
-Supporting analytical angles (in progress):
-- **Complaints per 10k trips** by borough and month, broken out by `complaint_type` and `descriptor`.
-- **Congestion pricing (started Jan 2025):** how trips, fares, tolls, and complaint rates into the Manhattan congestion zone shifted.
-- **Yellow cab vs. app rides (FHVHV):** where and when each wins on volume, price, and complaint rate.
-- **Data quality transparency:** explicit tracking of bad trips (zero/negative fares, impossible distances/durations) and unmapped 311 rows (missing coordinates or `Unspecified` borough).
+Comparing Q1 2024 to Q1 2025 weekdays (Jan 5–Mar 31):
 
-## Data Sources (Jan–Mar 2025 loaded)
+- **Slower growth into the zone:** Pooled Yellow + FHVHV trips entering the Congestion Relief Zone grew **+1.7%** YoY vs. **+5.6%** for trips outside the zone — a log difference-in-differences of **-0.038** (~4% relative).
+- **Consistent across weeks:** All **12** of **12** matched full ISO weeks (`W02`–`W13`) were negative (range **-0.011** to **-0.102**, median **-0.038**).
+- **Yellow vs. app-ride shift inside the zone:** Within-zone trips shifted from FHVHV (**-4.6%**) toward Yellow (**+19.0%**), widest in late evenings (`8–11pm`: FHVHV **-9.7%**, Yellow **+31.5%**). The pooled entering gap remains after accounting for this shift.
+- **Interpretation:** Consistent with a modest toll effect, not proof of causation.
 
-Raw files are stored locally in `data/` (gitignored) and queried directly by DuckDB via `read_parquet` / `read_csv_auto` in `models/staging/sources.yml`:
+<details>
+<summary>Additional Q1 2025 baseline metrics (sources &amp; 311 complaint rates)</summary>
 
-| Source | Description | Jan–Mar 2025 Rows |
-| --- | --- | ---: |
-| `nyc_tlc.yellow_trips` | Yellow Taxi monthly trip records (`yellow_tripdata_*.parquet`) | 11,198,026 |
-| `nyc_tlc.fhvhv_trips` | High-Volume For-Hire Vehicle (Uber/Lyft) trip records (`fhvhv_tripdata_*.parquet`) | 60,282,006 |
-| `nyc_tlc.taxi_zones` | NYC TLC taxi zone lookup table (`taxi_zone_lookup.csv`) | 265 |
-| `nyc_311.taxi_complaints` | NYC 311 taxi/FHV complaint & report requests (`311_taxi_*.csv`, Socrata `erm2-nwe9`) | 6,465 |
+- **Jan–Mar 2025 raw source rows:** `11,198,026` Yellow trips, `60,282,006` FHVHV trips, `265` taxi zones, and `6,465` 311 taxi/FHV complaint rows.
+- **Daily trip pace:** February's raw total (`22.91M`) looks lower than January (`23.87M`), but normalizing by `days_in_month` shows February had the highest daily pace (**818,131 trips/day** vs. **770,020** in Jan and **795,873** in Mar).
+- **311 complaint rates:** Overall complaints stayed roughly flat (**8.97–9.11** per 100k trips across Q1 2025), with FHV-specific complaints peaking in February at **7.62** per 100k FHVHV trips.
 
-*Note: Green Taxi Parquet files are not yet loaded, so Green Taxi 311 rows do not yet have a trip denominator. Staging counts run slightly higher than downstream marts (for example, Jan Yellow is 3,475,234 in `stg_yellow_trips` vs. 3,465,713 in `int_trips_by_borough_month` / `fct_monthly_trend`) because downstream models exclude `Unknown` / `N/A` pickup zones and out-of-range pickup timestamps.*
+</details>
 
-## Marts & Early Findings
+## What this project demonstrates
 
-Built marts:
-- `fct_complaints_by_borough_month`: 311 complaints joined to Yellow + FHVHV trips at `(borough, month)` grain.
-- `fct_complaints_by_type_hour`: 311 complaints by `(complaint_type, hour_of_day)` joined to 3-month hourly trip volume.
-- `fct_monthly_trend`: Q1 2024 & Q1 2025 monthly summary (`month`, `days_in_month`, `total_trips`, `trips_per_day`, `total_complaints`, `complaints_per_100k_trips`, and matching-denominator `fhv_complaints_per_100k_fhvhv_trips`), scoped via `analysis_months` dbt var to exclude stray out-of-range Yellow timestamps.
-- `fct_trips_by_day_zone`: daily trip counts at `(trip_date, service, zone_relation, hour_of_day)` grain across `analysis_months` for date-window and ISO-week congestion-zone comparisons.
+- **`seeds` + `ref()`:** [`seeds/congestion_zone_ids.csv`](seeds/congestion_zone_ids.csv) defines the 38-zone Manhattan Congestion Relief Zone allowlist, referenced via `ref('congestion_zone_ids')` in downstream models.
+- **Custom generic test:** [`tests/generic/unique_combination_of_columns.sql`](tests/generic/unique_combination_of_columns.sql) enforces composite-key uniqueness in [`models/marts/schema.yml`](models/marts/schema.yml) (`fct_trips_by_month_hour` and `fct_trips_by_day_zone`).
+- **Singular reconciliation tests:** [`tests/`](tests/) includes 7 singular SQL assertions checking exact month coverage, valid hour/month bounds, complaint-mart uniqueness, and trip-count reconciliation across marts (`assert_fct_trips_by_day_zone_reconciles_month_hour.sql`, `assert_fct_trips_by_month_hour_reconciles_monthly_trend.sql`).
+- **`var`-driven month list:** `analysis_months` in [`dbt_project.yml`](dbt_project.yml) scopes models to the six target months (`2024-01-01`–`2024-03-01`, `2025-01-01`–`2025-03-01`) and filters out stray out-of-range timestamps.
+- **`analyses/` for reproducible SQL:** [`analyses/congestion_did_pooled.sql`](analyses/congestion_did_pooled.sql) and [`analyses/congestion_did_weekly.sql`](analyses/congestion_did_weekly.sql) compute the pooled and weekly difference-in-differences estimates directly from `fct_trips_by_day_zone`.
+- **`union_by_name` for schema drift:** [`models/staging/sources.yml`](models/staging/sources.yml) reads monthly Parquet files with `read_parquet(..., union_by_name=true)` so DuckDB handles columns added across years (such as `cbd_congestion_fee` in 2025).
 
-**Finding (Jan–Mar 2025):** February's raw trip total (`22.91M`) looks lower than January (`23.87M`), but normalizing by `days_in_month` shows February actually had the highest daily ride pace (**818,131 trips/day** vs **770,020** in Jan and **795,873** in Mar). Overall 311 complaint rates stayed roughly flat (**8.97–9.11** per 100k trips across Q1), with FHV-specific complaints peaking in February at **7.62** per 100k FHVHV trips.
-
-**Known limitations:**
-- **311 filing lag:** 311 `created_date` reflects when a complaint was *filed*, not when the ride occurred. Because riders can submit complaints days after a trip, rides near month-end (e.g., March 30–31) may be undercounted in that month's complaint total and spill into the following month.
-- **Congestion Relief Zone (below 60th St) boundary:** `taxi_zone_lookup.csv` has no CBD flag, so `seeds/congestion_zone_ids.csv` defines an explicit 38-zone Manhattan allowlist south of 60th St. Validated on Jan–Mar 2025 trips, all 38 allowlisted zones have an 86.1%–96.6% `cbd_congestion_fee > 0` share (~95% practical ceiling because Jan 1–4 preceded the 2025-01-05 launch). Six borderline zones along 59th–60th St — `Central Park` (43), `Lenox Hill East` (140), `Lenox Hill West` (141), `Lincoln Square East` (142), `Lincoln Square West` (143), and `Upper East Side South` (237) — sit outside the allowlist but show 42.6%–66.5% fee share because the toll applies upon *entering or traveling within* the CBD, so northbound-origin trips heading south into Midtown still incur the fee.
-
-## Findings
-
-- **Congestion-zone entry (Q1 2024 → Q1 2025 weekdays, Jan 5–Mar 31):** Pooled Yellow + FHVHV trips entering the zone grew **+1.7%** YoY vs. **+5.6%** for trips outside the zone — a log difference-in-differences of **-0.038** (~4% relative). All **12** matched full ISO weeks (`W02`–`W13`) were negative (range **-0.011** to **-0.102**, median **-0.038**).
-- **Service substitution:** Within-zone trips shifted from FHVHV (**-4.6%**) toward Yellow (**+19.0%**), widest in late evenings (`8–11pm`: FHVHV **-9.7%**, Yellow **+31.5%**); the pooled entering gap remains after accounting for substitution.
-- **Caveats:** With one pre-toll period, parallel trends cannot be tested (an earlier baseline such as Q1 2023 is needed); neighboring weeks are not independent; Yellow had strong YoY growth for reasons outside this dataset; and holiday alignment shifts (MLK Day falls in `W03` in 2024 vs. `W04` in 2025). Consistent with a modest toll effect, not proof of causation.
-- **Reproducible SQL:** [`analyses/congestion_did_pooled.sql`](analyses/congestion_did_pooled.sql) and [`analyses/congestion_did_weekly.sql`](analyses/congestion_did_weekly.sql).
-
-## Stack
-
-- **Transformation & Testing:** dbt Core (`1.10.23`)
-- **Engine:** DuckDB (`1.4.5`) via `dbt-duckdb` (`1.10.0`), local-only (`data/nyc_taxi.duckdb`, zero cloud spend)
-- **Language:** SQL + Jinja
-
-## Model Layers
+## Lineage
 
 ```mermaid
 flowchart LR
@@ -61,93 +40,112 @@ flowchart LR
         F["fhvhv_tripdata_*.parquet"]
         Z["taxi_zone_lookup.csv"]
         C["311_taxi_*.csv"]
+        S["seeds/congestion_zone_ids.csv"]
     end
 
-    subgraph Staging["Staging (views — Done)"]
+    subgraph Staging["Staging (views)"]
         SY["stg_yellow_trips"]
         SF["stg_fhvhv_trips"]
         SZ["stg_taxi_zones"]
         SC["stg_311_complaints"]
     end
 
-    subgraph Intermediate["Intermediate (In Progress)"]
-        IT["int_trips_unified"]
-        IC["int_311_complaints"]
+    subgraph Intermediate["Intermediate (views)"]
+        IB["int_trips_by_borough_month"]
+        IH["int_trips_by_hour"]
     end
 
-    subgraph Marts["Marts & Snapshots (Planned)"]
-        FT["fct_trips (incremental)"]
-        DZ["dim_zones + SCD2 snapshot"]
-        MC["mart_complaints_by_borough"]
-        MP["mart_congestion_pricing"]
-        MQ["mart_data_quality"]
+    subgraph Marts["Marts (tables)"]
+        FMT["fct_monthly_trend"]
+        FMH["fct_trips_by_month_hour"]
+        FDZ["fct_trips_by_day_zone"]
+        FCB["fct_complaints_by_borough_month"]
+        FCT["fct_complaints_by_type_hour"]
     end
 
-    Y --> SY --> IT
-    F --> SF --> IT
-    Z --> SZ --> IT
-    SZ --> DZ
-    C --> SC --> IC
-    IT --> FT
-    FT --> MC
-    FT --> MP
-    FT --> MQ
-    IC --> MC
+    subgraph Side["Tests & Analyses"]
+        T["Data Tests (schema + singular reconciliation)"]
+        A["analyses/congestion_did_pooled.sql & weekly.sql"]
+    end
+
+    Y --> SY
+    F --> SF
+    Z --> SZ
+    C --> SC
+
+    SY --> IB
+    SF --> IB
+    SZ --> IB
+
+    SY --> IH
+    SF --> IH
+
+    IB --> FMT
+    SC --> FMT
+    IB --> FCB
+    SC --> FCB
+
+    IH --> FCT
+    SC --> FCT
+
+    SY --> FMH
+    SF --> FMH
+    SZ --> FMH
+    S --> FMH
+
+    SY --> FDZ
+    SF --> FDZ
+    SZ --> FDZ
+    S --> FDZ
+
+    FDZ -.-> A
+    FMT -.-> T
+    FMH -.-> T
+    FDZ -.-> T
+    FCB -.-> T
+    FCT -.-> T
 ```
 
-## Data Tests
+## Data quality
 
-`dbt build` currently runs **9 models** (6 views, 3 mart tables) and **32 data tests** (`PASS=41 WARN=0 ERROR=0`):
-- `not_null` + `unique` on true keys (`stg_taxi_zones.location_id`, `stg_311_complaints.complaint_id`)
-- `not_null` on trip pickup/dropoff timestamps and pickup/dropoff location IDs
-- `relationships` from Yellow and FHVHV pickup/dropoff `location_id`s to `stg_taxi_zones.location_id`
-- `accepted_values` on `stg_311_complaints.complaint_type` across the 9 TLC complaint/report types
+`dbt build` runs **11 models** (6 views, 5 mart tables), **1 seed**, and **61 data tests** (`Done. PASS=73 WARN=0 ERROR=0 SKIP=0 NO-OP=0 TOTAL=73`) to check:
 
-## How to Run
+- **Keys and uniqueness:** `not_null` and `unique` on true keys (`stg_taxi_zones.location_id`, `stg_311_complaints.complaint_id`, `fct_monthly_trend.month`), composite-key uniqueness on `fct_trips_by_month_hour` and `fct_trips_by_day_zone`, and singular uniqueness checks on the complaint marts.
+- **Referential integrity:** `relationships` checks that Yellow and FHVHV pickup/dropoff `location_id`s match `stg_taxi_zones.location_id`.
+- **Accepted values and bounds:** `accepted_values` on `complaint_type` (across the 9 TLC complaint/report types), `day_type`, `service`, and `zone_relation`, plus valid hour (`0–23`) and month checks.
+- **Cross-mart reconciliation:** Singular tests confirm that total trips in `fct_trips_by_day_zone` reconcile to `fct_trips_by_month_hour`, and `fct_trips_by_month_hour` reconciles to `fct_monthly_trend` across `analysis_months`.
 
-### 1. Create a virtual environment and install dbt
+Staging row counts run slightly higher than downstream marts (for example, Jan 2025 Yellow is `3,475,234` in `stg_yellow_trips` vs. `3,465,713` in `int_trips_by_borough_month` / `fct_monthly_trend`) because downstream models exclude `Unknown` / `N/A` pickup zones and out-of-range pickup timestamps.
+
+## How to run
 
 ```bash
+# 1. Create a virtual environment and install dbt Core + DuckDB
 python3 -m venv .venv
 source .venv/bin/activate
-pip install dbt-core dbt-duckdb
-```
+pip install "dbt-core==1.10.23" "dbt-duckdb==1.10.0" "duckdb==1.4.5"
 
-### 2. Download the datasets into `data/`
+# 2. Download Q1 2024 & Q1 2025 TLC Parquet, zone lookup, and 311 CSVs into data/
+bash scripts/download_data.sh
 
-- **Yellow, FHVHV Parquet & Zone Lookup CSV:** download from the [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) page into `data/` for each month (`YYYY-MM`, e.g. `2025-01` through `2025-03`):
-  - `data/yellow_tripdata_YYYY-MM.parquet`
-  - `data/fhvhv_tripdata_YYYY-MM.parquet`
-  - `data/taxi_zone_lookup.csv`
-- **NYC 311 Taxi/FHV Complaints:** download one CSV per month via the [NYC Open Data 311 Socrata API](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9) into `data/311_taxi_YYYY-MM.csv` (adjust `created_date` bounds per month; if any month returns 50,000 rows, raise `$limit` or page with `$offset`):
-
-```bash
-mkdir -p data
-for month in 2025-01 2025-02 2025-03; do
-  start="${month}-01T00:00:00"
-  next=$(python3 -c "from datetime import date; y,m=map(int,'${month}'.split('-')); print(f'{y+(m==12):04d}-{m%12+1:02d}-01T00:00:00')")
-  curl -fLG \
-    --data-urlencode "\$where=complaint_type in('Taxi Complaint','For Hire Vehicle Complaint','Green Taxi Complaint','Taxi Report','For Hire Vehicle Report','Green Taxi Report','Dispatched Taxi Complaint','FHV Licensee Complaint','Taxi Licensee Complaint') AND created_date >= '${start}' AND created_date < '${next}'" \
-    --data-urlencode "\$limit=50000" \
-    "https://data.cityofnewyork.us/resource/erm2-nwe9.csv" \
-    -o "data/311_taxi_${month}.csv"
-done
-```
-
-### 3. Verify and build
-
-```bash
-dbt deps
-dbt debug
+# 3. Load seeds and build/test all models
+dbt seed
 dbt build
+
+# 4. Compile and run an analysis against data/nyc_taxi.duckdb
+dbt compile --select congestion_did_pooled
+python3 -c "import duckdb; con = duckdb.connect('data/nyc_taxi.duckdb', read_only=True); con.sql(open('target/compiled/nyc_taxi_analytics/analyses/congestion_did_pooled.sql').read()).show(max_width=250)"
 ```
 
-## Status & Roadmap
+## Limitations
 
-- [x] Local Python venv, `dbt-core` + `dbt-duckdb` setup, and `dbt debug` passing
-- [x] Jan 2025 Yellow, FHVHV, Taxi Zone Lookup, and 311 CSV sources configured
-- [x] Staging views (`stg_yellow_trips`, `stg_fhvhv_trips`, `stg_taxi_zones`, `stg_311_complaints`) + 18 data tests passing
-- [ ] Intermediate models (`int_trips_unified`, `int_311_complaints`)
-- [ ] Incremental `fct_trips`, `dim_zones` + SCD2 zone snapshot, and analytical marts
-- [ ] Custom Jinja macro + singular data quality tests
-- [ ] dbt docs generation, GitHub Actions CI, and findings write-up
+- **38-zone allowlist approximation:** `taxi_zone_lookup.csv` has no CBD flag, so `seeds/congestion_zone_ids.csv` uses an explicit 38-zone Manhattan allowlist south of 60th St. Validated on Jan–Mar 2025 trips, those 38 zones have an `86.1%–96.6%` `cbd_congestion_fee > 0` share. Six borderline zones along 59th–60th St (`Central Park` (43), `Lenox Hill East` (140), `Lenox Hill West` (141), `Lincoln Square East` (142), `Lincoln Square West` (143), `Upper East Side South` (237)) sit outside the allowlist but show `42.6%–66.5%` fee share because southbound trips originating there enter the CBD.
+- **Jan 1–4 excluded:** The toll launched on `2025-01-05`, so `Jan 1–4` are excluded from the DiD window (which also creates a ~95% practical fee ceiling across full-Q1 2025 validation).
+- **No parallel-trends test yet:** With only one pre-toll baseline (Q1 2024), parallel trends between entering and outside trips cannot be verified.
+- **Weekly non-independence & external Yellow growth:** Neighboring weeks are not independent, and Yellow cabs had strong YoY growth for reasons outside this dataset.
+- **Holiday alignment shift:** MLK Day falls in `W03` in 2024 vs. `W04` in 2025.
+- **311 filing lag & Green Taxi scope:** 311 `created_date` reflects when a complaint was filed rather than trip time (month-end trips can spill into the next month), and Green Taxi Parquet files are not yet loaded so Green Taxi 311 rows lack a trip denominator.
+
+## Next steps
+
+- Load Q1 2023 TLC trip records to test parallel trends prior to the 2024–2025 comparison.
