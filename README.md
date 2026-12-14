@@ -125,7 +125,7 @@ Staging row counts run slightly higher than downstream marts (for example, Jan 2
 # 1. Create a virtual environment and install dbt Core + DuckDB
 python3 -m venv .venv
 source .venv/bin/activate
-pip install "dbt-core==1.10.23" "dbt-duckdb==1.10.0" "duckdb==1.4.5"
+pip install -r requirements.txt
 
 # 2. Download Q1 2024 & Q1 2025 TLC Parquet, zone lookup, and 311 CSVs into data/
 bash scripts/download_data.sh
