@@ -1,5 +1,7 @@
 # NYC Taxi & FHV Congestion Pricing Analytics
 
+[![CI](https://github.com/matthewdculiat/nyc-taxi-analytics-dbt/actions/workflows/ci.yml/badge.svg)](https://github.com/matthewdculiat/nyc-taxi-analytics-dbt/actions/workflows/ci.yml)
+
 Did NYC's January 2025 Manhattan congestion toll change taxi and app-ride (Uber/Lyft) trips into the zone? This personal learning project models about 141M public NYC TLC trip records and NYC 311 complaints across Q1 2024 and Q1 2025 using **dbt Core 1.10** and **DuckDB** (local-only, zero cloud spend).
 
 **Data sources:** [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) (Yellow & FHVHV monthly Parquet, Taxi Zone Lookup CSV) and [NYC 311 Service Requests](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9) (Socrata `erm2-nwe9`).
