@@ -5,7 +5,8 @@ seeds:
     description: >-
       Explicit allowlist of 38 Manhattan taxi zones fully or mostly south of 60th St
       (Congestion Relief Zone). Validated against Jan-Mar 2025 trips: all 38 zones show
-      86.1%-96.6% cbd_congestion_fee > 0 share (~95% practical ceiling because Jan 1-4
+      86.1%-96.5% cbd_congestion_fee > 0 share per zone across Yellow and FHVHV separately
+      (~95% practical ceiling because Jan 1-4
       preceded the 2025-01-05 start). Six borderline zones along 59th-60th St are excluded
       and show 42.6%-66.5% fee share due to pickups crossing south into the zone:
       Central Park (43), Lenox Hill East (140), Lenox Hill West (141),
