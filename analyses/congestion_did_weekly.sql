@@ -6,7 +6,7 @@ with weekly as (
         max(trip_date) as week_end,
         count(distinct trip_date) as n_weekdays,
         sum(trips) filter (where zone_relation = 'entering') as entering,
-        sum(trips) filter (where zone_relation = 'outside') as outside
+        {{ did_outside_trips_expr() }} as outside
     from {{ ref('fct_trips_by_day_zone') }}
     where extract(isodow from trip_date) not in (6, 7)
       and zone_relation in ('entering', 'outside')

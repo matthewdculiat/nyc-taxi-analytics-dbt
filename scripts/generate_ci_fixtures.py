@@ -12,6 +12,9 @@ import sys
 import duckdb
 
 ANALYSIS_MONTHS = [
+    (2023, 1),
+    (2023, 2),
+    (2023, 3),
     (2024, 1),
     (2024, 2),
     (2024, 3),
@@ -50,6 +53,10 @@ TRIP_PATTERNS: list[tuple[int, int, int]] = [
     (181, 7, 9),     # outside (Brooklyn -> Queens)
     (3, 140, 14),    # outside (Bronx -> Manhattan outside)
     (5, 181, 18),    # outside (Staten Island -> Brooklyn)
+    (236, 237, 8),   # manhattan_outside AM rush
+    (238, 239, 12),  # manhattan_outside Midday
+    (140, 141, 17),  # manhattan_outside PM rush
+    (142, 263, 21),  # manhattan_outside Late eve
 ]
 
 COMPLAINT_SPECS: list[tuple[str, str, str, str, float, float]] = [
@@ -136,6 +143,7 @@ def write_yellow_parquet(con: duckdb.DuckDBPyConnection, output_dir: Path, year:
                 base_row = (*base_row, cbd_fee)
             rows.append(base_row)
 
+    airport_fee_col = "airport_fee" if (year, month) == (2023, 1) else "Airport_fee"
     columns = [
         ("VendorID", "INTEGER"),
         ("tpep_pickup_datetime", "TIMESTAMP"),
@@ -155,7 +163,7 @@ def write_yellow_parquet(con: duckdb.DuckDBPyConnection, output_dir: Path, year:
         ("improvement_surcharge", "DOUBLE"),
         ("total_amount", "DOUBLE"),
         ("congestion_surcharge", "DOUBLE"),
-        ("Airport_fee", "DOUBLE"),
+        (airport_fee_col, "DOUBLE"),
     ]
     if include_cbd:
         columns.append(("cbd_congestion_fee", "DOUBLE"))

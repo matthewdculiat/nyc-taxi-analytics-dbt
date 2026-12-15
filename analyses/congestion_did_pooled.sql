@@ -9,7 +9,8 @@ with base as (
             else 'Other'
         end as period,
         zone_relation,
-        trips
+        trips,
+        manhattan_outside_trips
     from {{ ref('fct_trips_by_day_zone') }}
     where extract(isodow from trip_date) not in (6, 7)
       and zone_relation in ('entering', 'within', 'outside')
@@ -40,7 +41,7 @@ by_period as (
         b.period,
         sum(b.trips) filter (where b.zone_relation = 'entering') as entering,
         sum(b.trips) filter (where b.zone_relation = 'within') as within_trips,
-        sum(b.trips) filter (where b.zone_relation = 'outside') as outside,
+        {{ did_outside_trips_expr('b') }} as outside,
         w.weekdays
     from base as b
     inner join weekday_counts as w
@@ -55,7 +56,7 @@ by_period as (
         'All 24h' as period,
         sum(b.trips) filter (where b.zone_relation = 'entering') as entering,
         sum(b.trips) filter (where b.zone_relation = 'within') as within_trips,
-        sum(b.trips) filter (where b.zone_relation = 'outside') as outside,
+        {{ did_outside_trips_expr('b') }} as outside,
         w.weekdays
     from base as b
     inner join weekday_counts as w

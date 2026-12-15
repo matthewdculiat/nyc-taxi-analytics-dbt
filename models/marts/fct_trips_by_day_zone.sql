@@ -26,10 +26,20 @@ select
         else 'outside'
     end as zone_relation,
     cast(extract(hour from t.pickup_datetime) as integer) as hour_of_day,
-    count(*) as trips
+    count(*) as trips,
+    count(*) filter (
+        where pu_cz.location_id is null
+          and do_cz.location_id is null
+          and pu_z.borough = 'Manhattan'
+          and do_z.borough = 'Manhattan'
+          and t.pickup_location_id not in (103, 104, 105)
+          and t.dropoff_location_id not in (103, 104, 105)
+    ) as manhattan_outside_trips
 from raw_trips as t
 inner join {{ ref('stg_taxi_zones') }} as pu_z
     on t.pickup_location_id = pu_z.location_id
+left join {{ ref('stg_taxi_zones') }} as do_z
+    on t.dropoff_location_id = do_z.location_id
 left join {{ ref('congestion_zone_ids') }} as pu_cz
     on t.pickup_location_id = pu_cz.location_id
 left join {{ ref('congestion_zone_ids') }} as do_cz

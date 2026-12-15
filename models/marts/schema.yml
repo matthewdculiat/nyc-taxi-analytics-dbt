@@ -124,3 +124,6 @@ models:
       - name: trips
         data_tests:
           - not_null
+      - name: manhattan_outside_trips
+        data_tests:
+          - not_null

@@ -29,4 +29,7 @@ jobs:
         run: dbt build
 
       - name: Compile analyses
-        run: dbt compile --select congestion_did_pooled congestion_did_weekly
+        run: dbt compile --select congestion_did_pooled congestion_did_weekly parallel_trends_placebo parallel_trends_placebo_weekly
+
+      - name: Compile analyses (manhattan_outside control)
+        run: dbt compile --select congestion_did_pooled congestion_did_weekly parallel_trends_placebo parallel_trends_placebo_weekly --vars '{control_group: manhattan_outside}'

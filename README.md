@@ -2,18 +2,23 @@
 
 [![CI](https://github.com/matthewdculiat/nyc-taxi-analytics-dbt/actions/workflows/ci.yml/badge.svg)](https://github.com/matthewdculiat/nyc-taxi-analytics-dbt/actions/workflows/ci.yml)
 
-Did NYC's January 2025 Manhattan congestion toll change taxi and app-ride (Uber/Lyft) trips into the zone? This personal learning project models about 141M public NYC TLC trip records and NYC 311 complaints across Q1 2024 and Q1 2025 using **dbt Core 1.10** and **DuckDB** (local-only, zero cloud spend).
+Did NYC's January 2025 Manhattan congestion toll change taxi and app-ride (Uber/Lyft) trips into the zone? This personal learning project models ~208M public NYC TLC trip records (`207,576,704` Yellow + FHVHV rows) and NYC 311 complaints across Q1 2023, Q1 2024, and Q1 2025 using **dbt Core 1.10** and **DuckDB** (local-only, zero cloud spend).
 
 **Data sources:** [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) (Yellow & FHVHV monthly Parquet, Taxi Zone Lookup CSV) and [NYC 311 Service Requests](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9) (Socrata `erm2-nwe9`).
 
 ## Key finding
 
-Comparing Q1 2024 to Q1 2025 weekdays (Jan 5–Mar 31):
+Trips into the Congestion Relief Zone grew ~3% slower than the rest of Manhattan in Q1 2025—**but they also grew ~3% slower in Q1 2024 with no toll**, so the overall gap cannot be attributed to congestion pricing.
 
-- **Slower growth into the zone:** Pooled Yellow + FHVHV trips entering the Congestion Relief Zone grew **+1.7%** YoY vs. **+5.6%** for trips outside the zone — a log difference-in-differences of **-0.038** (~4% relative).
-- **Consistent across weeks:** All **12** of **12** matched full ISO weeks (`W02`–`W13`) were negative (range **-0.011** to **-0.102**, median **-0.038**).
-- **Yellow vs. app-ride shift inside the zone:** Within-zone trips shifted from FHVHV (**-4.6%**) toward Yellow (**+19.0%**), widest in late evenings (`8–11pm`: FHVHV **-9.7%**, Yellow **+31.5%**). The pooled entering gap remains after accounting for this shift.
-- **Interpretation:** Consistent with a modest toll effect, not proof of causation.
+Comparing weekdays (`Jan 5–Mar 31`) in Q1 2025 vs. Q1 2024 (real) against Q1 2024 vs. Q1 2023 (pre-toll placebo), `All 24h` `log_did_entering`:
+
+| Control group | Placebo (2024 vs. 2023) | Real (2025 vs. 2024) | Reading |
+| :--- | ---: | ---: | :--- |
+| `all_outside` (all non-CBD trips) | **-0.0656** | **-0.0379** | Pre-trend larger than 2025 gap (outer-borough FHVHV growth) |
+| `manhattan_outside` (intra-Manhattan non-CBD, excl. 103/104/105) | **-0.0273** | **-0.0306** | Tighter control cuts placebo >50%, but overall pre-trend remains |
+
+- **Late evening (`hours 20–23`, `8:00–11:59pm`, labeled `'Late eve (8-11pm)'` in SQL) is the one exception (suggestive):** Under `manhattan_outside`, pooled late-evening `log_did_entering` is **+0.0040** in the placebo vs. **-0.0476** in 2025. Across matched full ISO weeks (`W02`–`W13`), placebo weeks split **6/12 negative** (median **-0.0002**, range **-0.1012** to **+0.1082**) vs. **11/12 negative** in 2025 (median **-0.0490**, range **-0.0946** to **+0.0266**). Getting `11+` of `12` negative weeks by chance under a symmetric coin flip is ~0.3% (`13/4096`), **but** this slice was examined after inspecting all 5 periods, so it is **suggestive rather than causal**.
+- **Yellow vs. app-ride shift inside the zone (descriptive):** In Q1 2025, within-zone trips shifted from FHVHV (**-4.6%**) toward Yellow (**+19.0%**), widest in `hours 20–23` (FHVHV **-9.7%**, Yellow **+31.5%**).
 
 <details>
 <summary>Additional Q1 2025 baseline metrics (sources &amp; 311 complaint rates)</summary>
@@ -28,10 +33,10 @@ Comparing Q1 2024 to Q1 2025 weekdays (Jan 5–Mar 31):
 
 - **`seeds` + `ref()`:** [`seeds/congestion_zone_ids.csv`](seeds/congestion_zone_ids.csv) defines the 38-zone Manhattan Congestion Relief Zone allowlist, referenced via `ref('congestion_zone_ids')` in downstream models.
 - **Custom generic test:** [`tests/generic/unique_combination_of_columns.sql`](tests/generic/unique_combination_of_columns.sql) enforces composite-key uniqueness in [`models/marts/schema.yml`](models/marts/schema.yml) (`fct_trips_by_month_hour` and `fct_trips_by_day_zone`).
-- **Singular reconciliation tests:** [`tests/`](tests/) includes 7 singular SQL assertions checking exact month coverage, valid hour/month bounds, complaint-mart uniqueness, and trip-count reconciliation across marts (`assert_fct_trips_by_day_zone_reconciles_month_hour.sql`, `assert_fct_trips_by_month_hour_reconciles_monthly_trend.sql`).
-- **`var`-driven month list:** `analysis_months` in [`dbt_project.yml`](dbt_project.yml) scopes models to the six target months (`2024-01-01`–`2024-03-01`, `2025-01-01`–`2025-03-01`) and filters out stray out-of-range timestamps.
-- **`analyses/` for reproducible SQL:** [`analyses/congestion_did_pooled.sql`](analyses/congestion_did_pooled.sql) and [`analyses/congestion_did_weekly.sql`](analyses/congestion_did_weekly.sql) compute the pooled and weekly difference-in-differences estimates directly from `fct_trips_by_day_zone`.
-- **`union_by_name` for schema drift:** [`models/staging/sources.yml`](models/staging/sources.yml) reads monthly Parquet files with `read_parquet(..., union_by_name=true)` so DuckDB handles columns added across years (such as `cbd_congestion_fee` in 2025).
+- **Singular reconciliation tests:** [`tests/`](tests/) includes 8 singular SQL assertions checking exact month coverage, valid hour/month bounds, `manhattan_outside_trips` invariants, complaint-mart uniqueness, and trip-count reconciliation across marts (`assert_fct_trips_by_day_zone_reconciles_month_hour.sql`, `assert_fct_trips_by_month_hour_reconciles_monthly_trend.sql`).
+- **`var`-driven scope & controls:** `analysis_months` in [`dbt_project.yml`](dbt_project.yml) scopes models to the nine target months (`2023-01-01`–`2023-03-01`, `2024-01-01`–`2024-03-01`, `2025-01-01`–`2025-03-01`), and `control_group` (`all_outside` default or `manhattan_outside`) switches the DiD control via [`macros/did_outside_trips_expr.sql`](macros/did_outside_trips_expr.sql).
+- **`analyses/` for reproducible SQL:** [`analyses/congestion_did_pooled.sql`](analyses/congestion_did_pooled.sql), [`analyses/congestion_did_weekly.sql`](analyses/congestion_did_weekly.sql), [`analyses/parallel_trends_placebo.sql`](analyses/parallel_trends_placebo.sql), and [`analyses/parallel_trends_placebo_weekly.sql`](analyses/parallel_trends_placebo_weekly.sql) compute the 2025-vs-2024 and 2024-vs-2023 placebo DiD estimates from `fct_trips_by_day_zone`.
+- **`union_by_name` for schema drift:** [`models/staging/sources.yml`](models/staging/sources.yml) reads monthly Parquet files with `read_parquet(..., union_by_name=true)` so DuckDB reconciles schema changes across years (such as `2023-01`'s lowercase `airport_fee` and `BIGINT`/`DOUBLE` types vs. `Airport_fee` from `2023-02` onward, and `cbd_congestion_fee` added in `2025`).
 
 ## Lineage
 
@@ -67,7 +72,7 @@ flowchart LR
 
     subgraph Side["Tests & Analyses"]
         T["Data Tests (schema + singular reconciliation)"]
-        A["analyses/congestion_did_pooled.sql & weekly.sql"]
+        A["analyses/* (pooled and weekly, 2025 and placebo)"]
     end
 
     Y --> SY
@@ -110,7 +115,7 @@ flowchart LR
 
 ## Data quality
 
-`dbt build` runs **11 models** (6 views, 5 mart tables), **1 seed**, and **61 data tests** (`Done. PASS=73 WARN=0 ERROR=0 SKIP=0 NO-OP=0 TOTAL=73`) to check:
+`dbt build` runs **11 models** (6 views, 5 mart tables), **1 seed**, and **63 data tests** (`Done. PASS=75 WARN=0 ERROR=0 SKIP=0 NO-OP=0 TOTAL=75`) to check:
 
 - **Keys and uniqueness:** `not_null` and `unique` on true keys (`stg_taxi_zones.location_id`, `stg_311_complaints.complaint_id`, `fct_monthly_trend.month`), composite-key uniqueness on `fct_trips_by_month_hour` and `fct_trips_by_day_zone`, and singular uniqueness checks on the complaint marts.
 - **Referential integrity:** `relationships` checks that Yellow and FHVHV pickup/dropoff `location_id`s match `stg_taxi_zones.location_id`.
@@ -127,15 +132,16 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# 2. Download Q1 2024 & Q1 2025 TLC Parquet, zone lookup, and 311 CSVs into data/
+# 2. Download Q1 2023, Q1 2024 & Q1 2025 TLC Parquet, zone lookup, and 311 CSVs into data/
 bash scripts/download_data.sh
 
 # 3. Load seeds and build/test all models
 dbt seed
 dbt build
 
-# 4. Compile and run an analysis against data/nyc_taxi.duckdb
-dbt compile --select congestion_did_pooled
+# 4. Compile analyses under default control (all_outside) or manhattan_outside, then run against data/nyc_taxi.duckdb
+dbt compile --select congestion_did_pooled parallel_trends_placebo
+dbt compile --select congestion_did_pooled parallel_trends_placebo --vars '{control_group: manhattan_outside}'
 python3 -c "import duckdb; con = duckdb.connect('data/nyc_taxi.duckdb', read_only=True); con.sql(open('target/compiled/nyc_taxi_analytics/analyses/congestion_did_pooled.sql').read()).show(max_width=250)"
 ```
 
@@ -143,11 +149,8 @@ python3 -c "import duckdb; con = duckdb.connect('data/nyc_taxi.duckdb', read_onl
 
 - **38-zone allowlist approximation:** `taxi_zone_lookup.csv` has no CBD flag, so `seeds/congestion_zone_ids.csv` uses an explicit 38-zone Manhattan allowlist south of 60th St. Validated on Jan–Mar 2025 trips, those 38 zones have an `86.1%–96.6%` `cbd_congestion_fee > 0` share. Six borderline zones along 59th–60th St (`Central Park` (43), `Lenox Hill East` (140), `Lenox Hill West` (141), `Lincoln Square East` (142), `Lincoln Square West` (143), `Upper East Side South` (237)) sit outside the allowlist but show `42.6%–66.5%` fee share because southbound trips originating there enter the CBD.
 - **Jan 1–4 excluded:** The toll launched on `2025-01-05`, so `Jan 1–4` are excluded from the DiD window (which also creates a ~95% practical fee ceiling across full-Q1 2025 validation).
-- **No parallel-trends test yet:** With only one pre-toll baseline (Q1 2024), parallel trends between entering and outside trips cannot be verified.
-- **Weekly non-independence & external Yellow growth:** Neighboring weeks are not independent, and Yellow cabs had strong YoY growth for reasons outside this dataset.
-- **Holiday alignment shift:** MLK Day falls in `W03` in 2024 vs. `W04` in 2025.
+- **Failed overall parallel-trends check:** Both `all_outside` (**-0.0656**) and `manhattan_outside` (**-0.0273**) show pre-toll negative gaps in Q1 2024 vs. Q1 2023, so overall entering-vs-outside DiD cannot isolate a causal toll effect.
+- **One pre-period year & no standard errors:** Only Q1 2023 is loaded as a pre-2024 baseline, and results report aggregate counts/log ratios without clustered standard errors (neighboring weeks are not independent, and Yellow cabs had strong YoY growth outside this dataset).
+- **Possible spillover above 60th St:** Borderline zones just north of the allowlist (`43`, `140–143`, `237`) belong to the `manhattan_outside` control; any toll-induced dropoff/pickup shifting just above 60th St would inflate the control denominator.
+- **Holiday alignment shift:** MLK Day falls in `W03` in both `2023` and `2024`, but shifts to `W04` in `2025` (Presidents Day falls in `W08` in all three years).
 - **311 filing lag & Green Taxi scope:** 311 `created_date` reflects when a complaint was filed rather than trip time (month-end trips can spill into the next month), and Green Taxi Parquet files are not yet loaded so Green Taxi 311 rows lack a trip denominator.
-
-## Next steps
-
-- Load Q1 2023 TLC trip records to test parallel trends prior to the 2024–2025 comparison.
