@@ -1,0 +1,61 @@
+cubes:
+  - name: monthly_trend
+    title: Monthly Trip & Complaint Trend
+    description: >-
+      Monthly totals for Yellow taxi trips, FHVHV app-ride trips, NYC 311 taxi/FHV
+      complaints, and recomputed complaint rates per 100,000 trips.
+    sql_table: fct_monthly_trend
+
+    dimensions:
+      - name: month
+        title: Month
+        description: Calendar month (first day of the month across Q1 2023, Q1 2024, and Q1 2025).
+        sql: "CAST(month AS TIMESTAMP)"
+        type: time
+
+    measures:
+      - name: total_trips
+        title: Total Trips
+        description: Total combined Yellow taxi and FHVHV app-ride trips.
+        sql: total_trips
+        type: sum
+
+      - name: yellow_trips
+        title: Yellow Taxi Trips
+        description: Total Yellow taxi trips.
+        sql: yellow_trips
+        type: sum
+
+      - name: fhvhv_trips
+        title: FHVHV App-Ride Trips
+        description: Total high-volume app-ride (Uber/Lyft) trips.
+        sql: fhvhv_trips
+        type: sum
+
+      - name: total_complaints
+        title: Total 311 Complaints
+        description: Total NYC 311 taxi and for-hire vehicle complaints filed with the TLC.
+        sql: total_complaints
+        type: sum
+
+      - name: fhv_complaints
+        title: FHV 311 Complaints
+        description: Total NYC 311 complaints filed specifically against for-hire vehicles.
+        sql: fhv_complaints
+        type: sum
+
+      - name: complaints_per_100k_trips
+        title: Complaints per 100k Trips
+        description: >-
+          Total 311 taxi and FHV complaints per 100,000 total trips, recomputed from
+          the underlying complaint and trip sums rather than averaging monthly rates.
+        sql: "CAST({total_complaints} AS DOUBLE) * 100000.0 / NULLIF(CAST({total_trips} AS DOUBLE), 0)"
+        type: number
+
+      - name: fhv_complaints_per_100k_fhvhv_trips
+        title: FHV Complaints per 100k FHVHV Trips
+        description: >-
+          FHV 311 complaints per 100,000 FHVHV app-ride trips, recomputed from the
+          underlying FHV complaint and FHVHV trip sums.
+        sql: "CAST({fhv_complaints} AS DOUBLE) * 100000.0 / NULLIF(CAST({fhvhv_trips} AS DOUBLE), 0)"
+        type: number

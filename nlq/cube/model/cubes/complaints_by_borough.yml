@@ -1,0 +1,29 @@
+cubes:
+  - name: complaints_by_borough
+    title: 311 Complaints by Borough and Month
+    description: >-
+      Monthly NYC 311 taxi and for-hire vehicle complaint counts broken down by
+      NYC borough.
+    sql_table: fct_complaints_by_borough_month
+
+    dimensions:
+      - name: borough
+        title: Borough
+        description: >-
+          NYC borough where the 311 complaint was reported (Manhattan, Brooklyn,
+          Queens, Bronx, Staten Island, or Unspecified).
+        sql: borough
+        type: string
+
+      - name: month
+        title: Month
+        description: Calendar month when the 311 complaint was filed.
+        sql: "CAST(month AS TIMESTAMP)"
+        type: time
+
+    measures:
+      - name: complaint_count
+        title: Complaint Count
+        description: Total number of NYC 311 taxi and for-hire vehicle complaints.
+        sql: complaint_count
+        type: sum

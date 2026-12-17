@@ -1,0 +1,13 @@
+{
+  "name": "nyc-taxi-nlq-cube",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cube.dev semantic layer over NYC Taxi & FHV dbt marts (DuckDB)",
+  "scripts": {
+    "dev": "cubejs-server"
+  },
+  "dependencies": {
+    "@cubejs-backend/duckdb-driver": "1.8.44",
+    "@cubejs-backend/server": "1.8.44"
+  }
+}

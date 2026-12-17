@@ -1,0 +1,49 @@
+cubes:
+  - name: trips_daily
+    title: Daily Trips by Zone Relation
+    description: >-
+      Daily NYC Yellow taxi and FHVHV app-ride trip counts by trip date,
+      ride service, Manhattan Congestion Relief Zone relation, and hour of day.
+    sql_table: fct_trips_by_day_zone
+
+    dimensions:
+      - name: trip_date
+        title: Trip Date
+        description: Calendar date of the trip pickup.
+        sql: "CAST(trip_date AS TIMESTAMP)"
+        type: time
+
+      - name: service
+        title: Ride Service
+        description: Type of ride service — 'yellow' for Yellow taxis or 'fhvhv' for app rides like Uber and Lyft.
+        sql: service
+        type: string
+
+      - name: zone_relation
+        title: Congestion Zone Relation
+        description: >-
+          Trip relationship to the Manhattan Congestion Relief Zone (south of 60th St):
+          'within', 'entering', 'leaving', or 'outside'.
+        sql: zone_relation
+        type: string
+
+      - name: hour_of_day
+        title: Hour of Day
+        description: Pickup hour of the day in 24-hour local time (0 = midnight through 23 = 11 PM).
+        sql: hour_of_day
+        type: number
+
+    measures:
+      - name: total_trips
+        title: Total Trips
+        description: Total number of completed trips matching the selected filters.
+        sql: trips
+        type: sum
+
+      - name: manhattan_outside_trips
+        title: Manhattan Outside-Zone Trips
+        description: >-
+          Total trips occurring within Manhattan outside the Congestion Relief Zone
+          (used as the intra-Manhattan control group for congestion pricing analysis).
+        sql: manhattan_outside_trips
+        type: sum

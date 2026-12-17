@@ -1,0 +1,64 @@
+# Note: trips_per_day from fct_trips_by_month_hour is intentionally NOT exposed
+# as a summable measure because daily trip pace is not additive across months.
+
+cubes:
+  - name: trips
+    title: Trips by Month and Hour
+    description: >-
+      NYC Yellow taxi and FHVHV app-ride (Uber/Lyft) trip volume and
+      trip-weighted average duration by month, hour of day, day type,
+      ride service, and Manhattan Congestion Relief Zone relation.
+    sql_table: fct_trips_by_month_hour
+
+    dimensions:
+      - name: month
+        title: Month
+        description: Calendar month of the trip (first day of the month across Q1 2023, Q1 2024, and Q1 2025).
+        sql: "CAST(month AS TIMESTAMP)"
+        type: time
+
+      - name: hour_of_day
+        title: Hour of Day
+        description: Pickup hour of the day in 24-hour local time (0 = midnight through 23 = 11 PM).
+        sql: hour_of_day
+        type: number
+
+      - name: day_type
+        title: Day Type
+        description: Whether trips occurred on a weekday (Monday–Friday) or weekend (Saturday–Sunday).
+        sql: day_type
+        type: string
+
+      - name: service
+        title: Ride Service
+        description: Type of ride service — 'yellow' for Yellow taxis or 'fhvhv' for app rides like Uber and Lyft.
+        sql: service
+        type: string
+
+      - name: zone_relation
+        title: Congestion Zone Relation
+        description: >-
+          Trip relationship to the Manhattan Congestion Relief Zone (south of 60th St):
+          'within', 'entering', 'leaving', or 'outside'.
+        sql: zone_relation
+        type: string
+
+    measures:
+      - name: total_trips
+        title: Total Trips
+        description: Total number of completed trips matching the selected filters.
+        sql: trips
+        type: sum
+
+      - name: total_weighted_duration_minutes
+        title: Total Weighted Duration Minutes
+        description: Internal sum of trip-weighted duration minutes used to compute the weighted average trip duration.
+        sql: "avg_duration_minutes * trips"
+        type: sum
+        public: false
+
+      - name: avg_duration_minutes
+        title: Average Trip Duration (Minutes)
+        description: Trip-weighted average trip duration in minutes across all matching trips.
+        sql: "{total_weighted_duration_minutes} / NULLIF({total_trips}, 0)"
+        type: number
