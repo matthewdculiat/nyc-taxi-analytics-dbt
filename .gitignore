@@ -14,3 +14,4 @@ notes/
 quickref.md
 nlq/cube/.env
 nlq/cube/node_modules/
+.env

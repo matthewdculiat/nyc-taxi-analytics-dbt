@@ -1,18 +1,27 @@
-# NLQ Semantic Layer (Cube.dev + DuckDB)
+# NLQ Semantic Layer & Chat App (Cube.dev + DuckDB + Gemini)
 
-Local semantic layer over the dbt marts in `data/nyc_taxi.duckdb`, built with **Cube Core** (`@cubejs-backend/server` + `@cubejs-backend/duckdb-driver`) as the foundation for a natural-language query demo.
+Local natural-language query demo over the dbt marts in `data/nyc_taxi.duckdb`, using **Cube Core** (`@cubejs-backend/server` + `@cubejs-backend/duckdb-driver`), **Gemini** (`google-genai`), and **Streamlit**.
 
 ## 1. Export dbt marts
 
-Reads `data/nyc_taxi.duckdb` in read-only mode, writes a standalone copy to `data/nlq/nlq.duckdb`, exports each mart to `data/nlq/parquet/<mart>.parquet`, and checks row-count parity:
+Exports the marts from `data/nyc_taxi.duckdb` into `data/nlq/nlq.duckdb` and `data/nlq/parquet/`:
 
 ```bash
 .venv/bin/python nlq/scripts/export_marts.py
 ```
 
-## 2. Configure and start Cube
+## 2. Configure environment files
 
-Create `nlq/cube/.env` from `nlq/cube/.env.example` (set `CUBEJS_DB_DUCKDB_DATABASE_PATH` to the absolute path of `data/nlq/nlq.duckdb`), install dependencies, and start the dev server:
+1. Copy `nlq/cube/.env.example` to `nlq/cube/.env` and set `CUBEJS_DB_DUCKDB_DATABASE_PATH` to the absolute path of `data/nlq/nlq.duckdb`.
+2. Copy `nlq/.env.example` to `nlq/.env` and fill in `GEMINI_API_KEY`, `GEMINI_MODEL`, and `CUBE_API_URL` (default `http://localhost:4000/cubejs-api/v1`).
+
+## 3. Install Python dependencies
+
+```bash
+.venv/bin/pip install -r nlq/requirements.txt
+```
+
+## 4. Start Cube
 
 ```bash
 cd nlq/cube
@@ -20,14 +29,21 @@ npm install
 npm run dev
 ```
 
-## 3. Open the Cube Playground
+Cube Playground is available at <http://localhost:4000>.
 
-With `npm run dev` running, open <http://localhost:4000> in your browser to explore cubes (`trips`, `trips_daily`, `monthly_trend`, `complaints_by_borough`), test queries, and inspect generated SQL.
+## 5. Verify Cube and run the NLQ smoke test
 
-## 4. Verify Cube vs. DuckDB SQL
-
-In a second terminal (while Cube is running), run the parity checks:
+In a second terminal (while Cube is running):
 
 ```bash
 .venv/bin/python nlq/scripts/check_cube_vs_sql.py
+.venv/bin/python nlq/scripts/smoke_nlq.py
+```
+
+Pass `--model <model-name>` to `smoke_nlq.py` to test a model without editing `nlq/.env`.
+
+## 6. Run the Streamlit chat app
+
+```bash
+.venv/bin/streamlit run nlq/app/streamlit_app.py
 ```
