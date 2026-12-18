@@ -1,60 +1,115 @@
-# NLQ Semantic Layer & Chat App (Cube.dev + DuckDB + Gemini)
+# NLQ Semantic Layer & Chat App
 
-Local natural-language query demo over the dbt marts in `data/nyc_taxi.duckdb`, using **Cube Core** (`@cubejs-backend/server` + `@cubejs-backend/duckdb-driver`), **Gemini** (`google-genai`), and **Streamlit**.
+Local natural-language analytics layer over the dbt marts in this portfolio repo, built with **Cube.dev** (`@cubejs-backend/server` + `@cubejs-backend/duckdb-driver`), **Gemini** (`google-genai`), and **Streamlit**. All data stays local in DuckDB with zero cloud warehouse spend.
 
-## 1. Export dbt marts
+See [GLOSSARY.md](GLOSSARY.md) for the exact dataset coverage, cube grains, measure formulas, dimension values, and unsupported metrics.
 
-Exports the marts from `data/nyc_taxi.duckdb` into `data/nlq/nlq.duckdb` and `data/nlq/parquet/`:
+## Architecture
 
-```bash
-.venv/bin/python nlq/scripts/export_marts.py
+```mermaid
+flowchart LR
+    UI["Streamlit UI\n(nlq/app/streamlit_app.py)"]
+    TR["Translator + Deterministic Date Guard\n(nlq/app/translator.py + Gemini)"]
+    CUBE["Cube.dev Semantic Layer\n(nlq/cube/model/cubes/*.yml)"]
+    DB["DuckDB\n(data/nlq/nlq.duckdb)"]
+
+    UI -->|"plain-English question"| TR
+    TR -->|"GET /meta (catalog)"| CUBE
+    TR -->|"validated JSON query\nPOST /load & /sql"| CUBE
+    CUBE -->|"generated SQL"| DB
+    DB -->|"rows"| CUBE
+    CUBE -->|"results + SQL"| TR
+    TR -->|"answer + applied scope\n+ definitions"| UI
 ```
 
-## 2. Configure environment files
+## Quickstart (from a fresh clone)
 
-1. Copy `nlq/cube/.env.example` to `nlq/cube/.env` and set `CUBEJS_DB_DUCKDB_DATABASE_PATH` to the absolute path of `data/nlq/nlq.duckdb`.
-2. Copy `nlq/.env.example` to `nlq/.env` and fill in `GEMINI_API_KEY`, `GEMINI_MODEL`, and `CUBE_API_URL` (default `http://localhost:4000/cubejs-api/v1`).
+1. **Build the dbt marts and export them for NLQ** (from the repo root, after running `bash scripts/download_data.sh`, `dbt seed`, and `dbt build` per the [root README](../README.md)):
 
-## 3. Install Python dependencies
+   ```bash
+   .venv/bin/python nlq/scripts/export_marts.py
+   ```
 
-```bash
-.venv/bin/pip install -r nlq/requirements.txt
-```
+   This writes `data/nlq/nlq.duckdb` and `data/nlq/parquet/`.
 
-## 4. Start Cube
+2. **Install Python NLQ dependencies**:
 
-```bash
-cd nlq/cube
-npm install
-npm run dev
-```
+   ```bash
+   .venv/bin/pip install -r nlq/requirements.txt
+   ```
 
-Cube Playground is available at <http://localhost:4000>.
+3. **Configure environment files**:
+   - Copy `nlq/cube/.env.example` to `nlq/cube/.env` and set `CUBEJS_DB_DUCKDB_DATABASE_PATH` to the absolute path of `data/nlq/nlq.duckdb`.
+   - Copy `nlq/.env.example` to `nlq/.env` and add your `GEMINI_API_KEY` (`GEMINI_MODEL` defaults to `gemini-4-hydrogen`; `CUBE_API_URL` defaults to `http://localhost:4000/cubejs-api/v1`).
 
-## 5. Verify Cube, run offline tests, and evaluate NLQ accuracy
+4. **Install and start Cube.dev**:
 
-Offline unit tests (no Gemini calls or running Cube server required):
+   ```bash
+   cd nlq/cube
+   npm install
+   npm run dev
+   ```
 
-```bash
-.venv/bin/pytest nlq/tests
-```
+   Cube Playground is available at `http://localhost:4000`.
 
-In a second terminal (while Cube is running):
+5. **Start the Streamlit chat app** (in a second terminal from the repo root):
 
-```bash
-.venv/bin/python nlq/scripts/check_cube_vs_sql.py
-.venv/bin/python nlq/scripts/smoke_nlq.py
-.venv/bin/python nlq/scripts/eval_golden.py --model gemini-3.5-flash --repeats 1
-```
+   ```bash
+   .venv/bin/streamlit run nlq/app/streamlit_app.py
+   ```
 
-Pass `--model <model-name>` to `smoke_nlq.py` or `eval_golden.py` to test another model without editing `nlq/.env`. `eval_golden.py` also accepts `--repeats N` and `--only-dated` (to repeat only questions that name a time period) and compares Cube answers directly against DuckDB reference SQL in `nlq/tests/golden_questions.yml`.
+## Verification Layers
 
-### Deterministic date guard
+Three independent checks verify the semantic layer, guardrails, and LLM translation accuracy:
 
-Before executing a Cube query, `nlq/app/translator.py` parses the question in plain Python for any explicit or relative period (month + year, quarter + year, bare year, or phrases like "last month" / "latest month" resolved against the dataset's `max_month`). If a period is found, the query must include a `timeDimensions.dateRange` covering that exact period; otherwise the translator retries Gemini once with the specific error as feedback and returns `unsupported` rather than an unfiltered number if it still fails. Every query response also displays a code-generated `Period: ... | Filters: ...` summary of what was actually applied.
+1. **Offline unit tests (29 tests — no Cube server or Gemini API calls):**
 
-## 6. Run the Streamlit chat app
+   ```bash
+   .venv/bin/pytest nlq/tests
+   ```
 
-```bash
-.venv/bin/streamlit run nlq/app/streamlit_app.py
-```
+   Covers period parsing (explicit months, quarters, years, relative dates), the deterministic date guard, catalog validation, single-cube enforcement, and code-generated applied-scope formatting.
+
+2. **Cube-vs-SQL parity check (6/6 — requires Cube running, no Gemini calls):**
+
+   ```bash
+   .venv/bin/python nlq/scripts/check_cube_vs_sql.py
+   ```
+
+   Verifies that Cube `/load` results match direct DuckDB SQL across all 4 cubes, including weighted `avg_duration_minutes` and recomputed `complaints_per_100k_trips`.
+
+3. **Live smoke check and golden evaluation (requires Cube running + `GEMINI_API_KEY`):**
+
+   ```bash
+   .venv/bin/python nlq/scripts/smoke_nlq.py
+   .venv/bin/python nlq/scripts/eval_golden.py --model gemini-4-hydrogen --repeats 1
+   .venv/bin/python nlq/scripts/eval_golden.py --model gemini-4-hydrogen --only-dated --repeats 3
+   ```
+
+   `eval_golden.py` runs the 10-question suite in [`tests/golden_questions.yml`](tests/golden_questions.yml) (core queries, rephrasings, unsupported-metric refusals, and out-of-range dates) and compares every Cube answer dynamically against reference SQL on `data/nlq/nlq.duckdb`. Pass `--model <name>` to benchmark any model without editing `nlq/.env`.
+
+## Evaluation Summary
+
+Measured against [`tests/golden_questions.yml`](tests/golden_questions.yml) with live Cube + DuckDB reference SQL:
+
+| Model | Full Golden Suite | Date-Guard Retries | Avg Latency | Dated Repeats (3×) |
+| :--- | :---: | :---: | ---: | :---: |
+| `gemini-4-hydrogen` *(default)* | **10/10** | **0** | **3.50s / q** | **24/24** |
+| `gemini-3.5-flash` | 10/10 | 2 | 5.22s / q | — |
+
+`gemini-4-hydrogen` is set as the recommended default in [`.env.example`](.env.example) because it achieved 10/10 with zero date-guard retries, ~33% lower latency than `gemini-3.5-flash`, and 24/24 consistency across 3× repeats on dated questions.
+
+## Design Choices & Debugging Order
+
+- **Semantic layer over raw NL-to-SQL:** Gemini never writes SQL. It emits a structured Cube JSON query constrained to live `/meta` members from one cube, so non-additive ratios (`complaints_per_100k_trips`) and weighted averages (`avg_duration_minutes`) are always computed by Cube's governed definitions rather than ad-hoc LLM SQL.
+- **Deterministic date guard + code-built applied scope:** In plain Python, [`app/translator.py`](app/translator.py) parses explicit and relative periods from the user's question and verifies that `timeDimensions.dateRange` matches before executing the query (retrying Gemini once with the exact mismatch, or returning `unsupported` rather than an unfiltered total). Every answer also renders a code-built `Period: ... | Filters: ...` line straight from the validated query so the user never relies on LLM prose to know what was filtered.
+- **Eval-driven model selection:** Model defaults are chosen from repeatable golden-suite accuracy, retry rate, and latency against DuckDB reference SQL rather than spot checks.
+- **Debugging order:** When an answer looks wrong, isolate layers bottom-up: (1) check the exported table in `data/nlq/nlq.duckdb`, (2) run `check_cube_vs_sql.py` to confirm Cube's generated SQL matches DuckDB, (3) run `pytest nlq/tests` to verify period parsing and catalog validation offline, and (4) inspect the expanded Cube JSON and generated SQL in Streamlit or `eval_golden.py`.
+
+## Screenshots
+
+### Dated query with applied scope and expanded Cube query
+![Dated query with applied Period/Filters and expanded Cube query](docs/images/query-example.png)
+
+### Unsupported metric refusal listing supported measures
+![Unsupported metric refusal listing supported measures](docs/images/unsupported-refusal.png)

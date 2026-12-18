@@ -145,6 +145,13 @@ dbt compile --select congestion_did_pooled parallel_trends_placebo --vars '{cont
 python3 -c "import duckdb; con = duckdb.connect('data/nyc_taxi.duckdb', read_only=True); con.sql(open('target/compiled/nyc_taxi_analytics/analyses/congestion_did_pooled.sql').read()).show(max_width=250)"
 ```
 
+## Natural-Language Query Layer (Cube.dev + Gemini)
+
+This repo also includes a local natural-language query demo over the exported dbt marts using **Cube.dev**, **DuckDB**, **Gemini**, and **Streamlit** (zero cloud spend). Gemini translates plain-English questions into validated Cube JSON queries—never raw SQL—backed by a deterministic date guard, code-generated applied-scope display, offline unit tests, Cube-vs-SQL parity checks, and a golden-question eval suite.
+
+- Setup, architecture, verification, and eval results: [`nlq/README.md`](nlq/README.md)
+- Metric definitions, cube grains, and unsupported-metric policy: [`nlq/GLOSSARY.md`](nlq/GLOSSARY.md)
+
 ## Limitations
 
 - **38-zone allowlist approximation:** `taxi_zone_lookup.csv` has no CBD flag, so `seeds/congestion_zone_ids.csv` uses an explicit 38-zone Manhattan allowlist south of 60th St. Validated on Jan–Mar 2025 trips, those 38 zones have an `86.1%–96.5%` `cbd_congestion_fee > 0` share per zone across Yellow and FHVHV separately. Six borderline zones along 59th–60th St (`Central Park` (43), `Lenox Hill East` (140), `Lenox Hill West` (141), `Lincoln Square East` (142), `Lincoln Square West` (143), `Upper East Side South` (237)) sit outside the allowlist but show `42.6%–66.5%` fee share because southbound trips originating there enter the CBD.
