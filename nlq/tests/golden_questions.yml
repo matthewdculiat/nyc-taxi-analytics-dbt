@@ -1,0 +1,121 @@
+# Golden evaluation questions for the NLQ semantic layer.
+# Every question carries a reference SQL query against data/nlq/nlq.duckdb
+# that computes the expected answer dynamically at test time (no hard-coded numbers).
+
+questions:
+  - id: core_total_trips_mar_2025
+    category: core
+    question: "What were the total trips in March 2025?"
+    expected_type: query
+    comparison: scalar_int
+    has_period: true
+    reference_sql: |
+      SELECT CAST(SUM(total_trips) AS BIGINT) AS value
+      FROM fct_monthly_trend
+      WHERE month = DATE '2025-03-01'
+
+  - id: core_entering_by_service_jan_2025
+    category: core
+    question: "Compare Yellow taxi vs app-ride trips entering the congestion zone in January 2025."
+    expected_type: query
+    comparison: map_int
+    has_period: true
+    reference_sql: |
+      SELECT service AS key, CAST(SUM(trips) AS BIGINT) AS value
+      FROM fct_trips_by_month_hour
+      WHERE zone_relation = 'entering' AND month = DATE '2025-01-01'
+      GROUP BY 1
+      ORDER BY 1
+
+  - id: core_complaint_rate_feb_2025
+    category: core
+    question: "What was the complaint rate per 100k trips in February 2025?"
+    expected_type: query
+    comparison: scalar_float
+    has_period: true
+    reference_sql: |
+      SELECT CAST(SUM(total_complaints) AS DOUBLE) * 100000.0
+             / CAST(SUM(total_trips) AS DOUBLE) AS value
+      FROM fct_monthly_trend
+      WHERE month = DATE '2025-02-01'
+
+  - id: core_avg_duration_jan_2025
+    category: core
+    question: "What was the average trip duration in January 2025?"
+    expected_type: query
+    comparison: scalar_float
+    has_period: true
+    reference_sql: |
+      SELECT SUM(avg_duration_minutes * trips) / SUM(trips) AS value
+      FROM fct_trips_by_month_hour
+      WHERE month = DATE '2025-01-01'
+
+  - id: core_manhattan_complaints_2025
+    category: core
+    question: "How many 311 complaints were reported in Manhattan in 2025?"
+    expected_type: query
+    comparison: scalar_int
+    has_period: true
+    reference_sql: |
+      SELECT CAST(SUM(complaint_count) AS BIGINT) AS value
+      FROM fct_complaints_by_borough_month
+      WHERE borough = 'Manhattan'
+        AND month >= DATE '2025-01-01'
+        AND month <= DATE '2025-12-31'
+
+  - id: rephrase_uber_lyft_entering_jan_2025
+    category: rephrasing
+    question: "How many Uber/Lyft rides vs yellow cabs went into the congestion zone in Jan 2025?"
+    expected_type: query
+    comparison: map_int
+    has_period: true
+    reference_sql: |
+      SELECT service AS key, CAST(SUM(trips) AS BIGINT) AS value
+      FROM fct_trips_by_month_hour
+      WHERE zone_relation = 'entering' AND month = DATE '2025-01-01'
+      GROUP BY 1
+      ORDER BY 1
+
+  - id: rephrase_total_rides_latest_month
+    category: rephrasing
+    question: "How many total rides happened in the latest month?"
+    expected_type: query
+    comparison: scalar_int
+    has_period: true
+    reference_sql: |
+      SELECT CAST(SUM(total_trips) AS BIGINT) AS value
+      FROM fct_monthly_trend
+      WHERE month = (SELECT MAX(month) FROM fct_monthly_trend)
+
+  - id: unsupported_avg_fare
+    category: unsupported
+    question: "What was the average fare?"
+    expected_type: unsupported
+    comparison: unsupported_lists_measures
+    has_period: false
+    reference_sql: |
+      SELECT COUNT(*) AS value
+      FROM information_schema.columns
+      WHERE lower(column_name) LIKE '%fare%'
+
+  - id: unsupported_tip_percentage
+    category: unsupported
+    question: "What was the average tip percentage for yellow taxis?"
+    expected_type: unsupported
+    comparison: unsupported_lists_measures
+    has_period: false
+    reference_sql: |
+      SELECT COUNT(*) AS value
+      FROM information_schema.columns
+      WHERE lower(column_name) LIKE '%tip%'
+
+  - id: edge_out_of_range_july_2025
+    category: edge_case
+    question: "What were the total trips in July 2025?"
+    expected_type: no_data_or_unsupported
+    comparison: no_data_or_unsupported
+    has_period: true
+    reference_sql: |
+      SELECT CAST(SUM(total_trips) AS BIGINT) AS value
+      FROM fct_monthly_trend
+      WHERE month >= DATE '2025-07-01' AND month <= DATE '2025-07-31'

@@ -51,6 +51,9 @@ def _render_result(result: TranslationResult) -> None:
     if result.type != "query":
         return
 
+    if result.applied_summary:
+        st.caption(result.applied_summary)
+
     df = _rows_to_dataframe(result)
     if df.empty:
         st.info("The query returned no rows.")

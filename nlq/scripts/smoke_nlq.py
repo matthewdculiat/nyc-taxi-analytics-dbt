@@ -95,10 +95,11 @@ def main() -> int:
         if not ok:
             failures += 1
 
-        status = "PASS" if ok else "FAIL"
+        status = "OK" if ok else "FAIL"
+        scope_part = f" | {result.applied_summary}" if result.applied_summary else ""
         print(
             f"[{status}] ({label}) {question} | type={result.type} | "
-            f"measures={measures_str} | {result_summary}"
+            f"measures={measures_str}{scope_part} | {result_summary}"
         )
 
     print(
