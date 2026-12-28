@@ -386,6 +386,84 @@ def test_validate_query_rejects_invalid_operator():
     assert err and "Invalid Cube filter operator" in err
 
 
+def test_load_catalog_excludes_conformed_dim_and_views():
+    meta_payload = {
+        "cubes": [
+            {
+                "name": "monthly_trend",
+                "type": "cube",
+                "title": "Monthly Trend",
+                "public": True,
+                "measures": [{"name": "monthly_trend.total_trips", "type": "sum", "public": True}],
+                "dimensions": [{"name": "monthly_trend.month", "type": "time", "public": True}],
+            },
+            {
+                "name": "trips",
+                "type": "cube",
+                "title": "Trips",
+                "public": True,
+                "measures": [{"name": "trips.total_trips", "type": "sum", "public": True}],
+                "dimensions": [{"name": "trips.month", "type": "time", "public": True}],
+            },
+            {
+                "name": "trips_daily",
+                "type": "cube",
+                "title": "Trips Daily",
+                "public": True,
+                "measures": [{"name": "trips_daily.total_trips", "type": "sum", "public": True}],
+                "dimensions": [{"name": "trips_daily.trip_date", "type": "time", "public": True}],
+            },
+            {
+                "name": "complaints_by_borough",
+                "type": "cube",
+                "title": "Complaints by Borough",
+                "public": True,
+                "measures": [
+                    {"name": "complaints_by_borough.complaint_count", "type": "sum", "public": True}
+                ],
+                "dimensions": [
+                    {"name": "complaints_by_borough.month", "type": "time", "public": True}
+                ],
+            },
+            {
+                "name": "months",
+                "type": "cube",
+                "title": "Months",
+                "public": True,
+                "measures": [],
+                "dimensions": [{"name": "months.month", "type": "time", "public": True}],
+            },
+            {
+                "name": "trips_and_complaints_by_month",
+                "type": "view",
+                "title": "Trips and 311 Complaints by Month",
+                "public": True,
+                "measures": [
+                    {"name": "trips_and_complaints_by_month.total_trips", "type": "sum", "public": True},
+                    {
+                        "name": "trips_and_complaints_by_month.complaint_count",
+                        "type": "sum",
+                        "public": True,
+                    },
+                ],
+                "dimensions": [
+                    {"name": "trips_and_complaints_by_month.month", "type": "time", "public": True}
+                ],
+            },
+        ]
+    }
+    translator = SemanticTranslator.__new__(SemanticTranslator)
+    translator._cube_get = lambda path: meta_payload  # type: ignore[method-assign]
+    translator._fetch_date_bounds = lambda members: ("2023-01", "2025-03", ["2023-01", "2025-03"])  # type: ignore[method-assign]
+
+    catalog = translator._load_catalog()
+    cube_names = {c["name"] for c in catalog.cubes}
+    assert cube_names == {"monthly_trend", "trips", "trips_daily", "complaints_by_borough"}
+    assert "months.month" not in catalog.members
+    assert "trips_and_complaints_by_month.total_trips" not in catalog.members
+    assert "trips_and_complaints_by_month" not in catalog.format_for_prompt()
+
+
 # --- 3. Date guard & retry behavior tests (offline) ---
 
 

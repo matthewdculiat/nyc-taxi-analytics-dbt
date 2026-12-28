@@ -1,0 +1,15 @@
+cubes:
+  - name: months
+    title: Months
+    description: >-
+      Conformed calendar month dimension (one row per month across Q1 2023,
+      Q1 2024, and Q1 2025) used to join multi-grain fact cubes without a chasm trap.
+    sql: "SELECT DISTINCT month FROM fct_monthly_trend"
+
+    dimensions:
+      - name: month
+        title: Month
+        description: Calendar month (first day of the month across Q1 2023, Q1 2024, and Q1 2025).
+        sql: "CAST({CUBE}.month AS TIMESTAMP)"
+        type: time
+        primary_key: true

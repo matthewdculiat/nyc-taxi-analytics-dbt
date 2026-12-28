@@ -6,7 +6,18 @@ cubes:
       NYC borough.
     sql_table: fct_complaints_by_borough_month
 
+    joins:
+      - name: months
+        relationship: many_to_one
+        sql: "{CUBE}.month = {months}.month"
+
     dimensions:
+      - name: row_key
+        sql: "{CUBE}.borough || '|' || CAST({CUBE}.month AS VARCHAR)"
+        type: string
+        primary_key: true
+        public: false
+
       - name: borough
         title: Borough
         description: >-
@@ -18,7 +29,7 @@ cubes:
       - name: month
         title: Month
         description: Calendar month when the 311 complaint was filed.
-        sql: "CAST(month AS TIMESTAMP)"
+        sql: "CAST({CUBE}.month AS TIMESTAMP)"
         type: time
 
     measures:

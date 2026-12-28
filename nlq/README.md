@@ -62,21 +62,21 @@ flowchart LR
 
 Three independent checks verify the semantic layer, guardrails, and LLM translation accuracy:
 
-1. **Offline unit tests (29 tests — no Cube server or Gemini API calls):**
+1. **Offline unit tests (30 tests — no Cube server or Gemini API calls):**
 
    ```bash
    .venv/bin/pytest nlq/tests
    ```
 
-   Covers period parsing (explicit months, quarters, years, relative dates), the deterministic date guard, catalog validation, single-cube enforcement, and code-generated applied-scope formatting.
+   Covers period parsing (explicit months, quarters, years, relative dates), the deterministic date guard, catalog validation, single-cube enforcement, conformed-dimension/view exclusion, and code-generated applied-scope formatting.
 
-2. **Cube-vs-SQL parity check (6/6 — requires Cube running, no Gemini calls):**
+2. **Cube-vs-SQL parity check (8/8 — requires Cube running, no Gemini calls):**
 
    ```bash
    .venv/bin/python nlq/scripts/check_cube_vs_sql.py
    ```
 
-   Verifies that Cube `/load` results match direct DuckDB SQL across all 4 cubes, including weighted `avg_duration_minutes` and recomputed `complaints_per_100k_trips`.
+   Verifies that Cube `/load` results match direct DuckDB SQL across all 4 cubes and the `trips_and_complaints_by_month` multi-fact view (including weighted `avg_duration_minutes`, recomputed `complaints_per_100k_trips`, and chasm-trap prevention).
 
 3. **Live smoke check and golden evaluation (requires Cube running + `GEMINI_API_KEY`):**
 
@@ -87,6 +87,24 @@ Three independent checks verify the semantic layer, guardrails, and LLM translat
    ```
 
    `eval_golden.py` runs the 10-question suite in [`tests/golden_questions.yml`](tests/golden_questions.yml) (core queries, rephrasings, unsupported-metric refusals, and out-of-range dates) and compares every Cube answer dynamically against reference SQL on `data/nlq/nlq.duckdb`. Pass `--model <name>` to benchmark any model without editing `nlq/.env`.
+
+## Chasm Trap Check
+
+Joining two fact tables at different grains (`fct_trips_by_month_hour` at 384 rows/month and `fct_complaints_by_borough_month` at 6 rows/month) directly on `month` creates a 2,304-row Cartesian product per month. The conformed `months` dimension and `trips_and_complaints_by_month` Cube view prevent this by aggregating each fact in a separate CTE before joining on `month`.
+
+Run the demo (with Cube running):
+
+```bash
+.venv/bin/python nlq/scripts/demo_chasm_trap.py
+```
+
+January 2025 comparison:
+
+| Method | Trips | Complaints | Note |
+| :--- | ---: | ---: | :--- |
+| Naive SQL join on `month` | `143,223,636` | `821,760` | Inflated **6×** (trips) and **384×** (complaints) |
+| Correct SQL (aggregate first, then join) | `23,870,606` | `2,140` | Exact monthly totals |
+| Cube view (`trips_and_complaints_by_month`) | `23,870,606` | `2,140` | Matches aggregate-first SQL via separate CTEs |
 
 ## Evaluation Summary
 

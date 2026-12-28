@@ -147,6 +147,73 @@ def main() -> int:
             ).fetchone()[0]
         )
 
+        sql_e1_agg = con.execute(
+            """
+            WITH t AS (
+                SELECT month, CAST(SUM(trips) AS BIGINT) AS trips
+                FROM fct_trips_by_month_hour
+                WHERE month = DATE '2025-01-01'
+                GROUP BY 1
+            ),
+            c AS (
+                SELECT month, CAST(SUM(complaint_count) AS BIGINT) AS complaints
+                FROM fct_complaints_by_borough_month
+                WHERE month = DATE '2025-01-01'
+                GROUP BY 1
+            )
+            SELECT t.trips, c.complaints
+            FROM t
+            INNER JOIN c ON t.month = c.month
+            """
+        ).fetchone()
+        sql_e1_agg = (int(sql_e1_agg[0]), int(sql_e1_agg[1]))
+
+        sql_e1_naive = con.execute(
+            """
+            SELECT CAST(SUM(t.trips) AS BIGINT), CAST(SUM(c.complaint_count) AS BIGINT)
+            FROM fct_trips_by_month_hour AS t
+            INNER JOIN fct_complaints_by_borough_month AS c
+                ON t.month = c.month
+            WHERE t.month = DATE '2025-01-01'
+            """
+        ).fetchone()
+        sql_e1_naive = (int(sql_e1_naive[0]), int(sql_e1_naive[1]))
+
+        sql_e2_agg_rows = con.execute(
+            """
+            WITH t AS (
+                SELECT month, CAST(SUM(trips) AS BIGINT) AS trips
+                FROM fct_trips_by_month_hour
+                GROUP BY 1
+            ),
+            c AS (
+                SELECT month, CAST(SUM(complaint_count) AS BIGINT) AS complaints
+                FROM fct_complaints_by_borough_month
+                GROUP BY 1
+            )
+            SELECT strftime(t.month, '%Y-%m-%d'), t.trips, c.complaints
+            FROM t
+            INNER JOIN c ON t.month = c.month
+            ORDER BY 1
+            """
+        ).fetchall()
+        sql_e2_agg_map = {m: (int(tr), int(co)) for m, tr, co in sql_e2_agg_rows}
+
+        sql_e2_naive_rows = con.execute(
+            """
+            SELECT
+                strftime(t.month, '%Y-%m-%d'),
+                CAST(SUM(t.trips) AS BIGINT),
+                CAST(SUM(c.complaint_count) AS BIGINT)
+            FROM fct_trips_by_month_hour AS t
+            INNER JOIN fct_complaints_by_borough_month AS c
+                ON t.month = c.month
+            GROUP BY 1
+            ORDER BY 1
+            """
+        ).fetchall()
+        sql_e2_naive_map = {m: (int(tr), int(co)) for m, tr, co in sql_e2_naive_rows}
+
     # (a) Total trips by month (monthly_trend) for all 9 months
     cube_a = query_cube(
         {
@@ -276,6 +343,80 @@ def main() -> int:
             "d(iii). complaints_per_100k_trips (all)",
             ok_d3,
             f"cube={cube_d3:.8f} vs sql={sql_d3:.8f}",
+        )
+    )
+
+    # (e.i) Chasm-trap view for 2025-01: equals aggregate-first SQL, not naive join
+    cube_e1_rows = query_cube(
+        {
+            "measures": [
+                "trips_and_complaints_by_month.total_trips",
+                "trips_and_complaints_by_month.complaint_count",
+            ],
+            "timeDimensions": [
+                {
+                    "dimension": "trips_and_complaints_by_month.month",
+                    "granularity": "month",
+                    "dateRange": ["2025-01-01", "2025-01-31"],
+                }
+            ],
+        }
+    )
+    cube_e1 = (
+        int(cube_e1_rows[0]["trips_and_complaints_by_month.total_trips"]),
+        int(cube_e1_rows[0]["trips_and_complaints_by_month.complaint_count"]),
+    )
+    ok_e1 = (
+        len(cube_e1_rows) == 1
+        and cube_e1 == sql_e1_agg
+        and cube_e1[0] != sql_e1_naive[0]
+        and cube_e1[1] != sql_e1_naive[1]
+    )
+    results.append(
+        (
+            "e(i). chasm-trap view (2025-01)",
+            ok_e1,
+            f"cube=({cube_e1[0]:,}, {cube_e1[1]:,}) agg=({sql_e1_agg[0]:,}, {sql_e1_agg[1]:,}) naive=({sql_e1_naive[0]:,}, {sql_e1_naive[1]:,})",
+        )
+    )
+
+    # (e.ii) Chasm-trap view for all 9 months: equals aggregate-first SQL, not naive join
+    cube_e2_rows = query_cube(
+        {
+            "measures": [
+                "trips_and_complaints_by_month.total_trips",
+                "trips_and_complaints_by_month.complaint_count",
+            ],
+            "timeDimensions": [
+                {
+                    "dimension": "trips_and_complaints_by_month.month",
+                    "granularity": "month",
+                }
+            ],
+            "order": {"trips_and_complaints_by_month.month": "asc"},
+        }
+    )
+    cube_e2_map = {
+        row["trips_and_complaints_by_month.month"][:10]: (
+            int(row["trips_and_complaints_by_month.total_trips"]),
+            int(row["trips_and_complaints_by_month.complaint_count"]),
+        )
+        for row in cube_e2_rows
+    }
+    ok_e2 = (
+        len(sql_e2_agg_map) == 9
+        and cube_e2_map == sql_e2_agg_map
+        and all(
+            cube_e2_map[m][0] != sql_e2_naive_map[m][0]
+            and cube_e2_map[m][1] != sql_e2_naive_map[m][1]
+            for m in sql_e2_agg_map
+        )
+    )
+    results.append(
+        (
+            "e(ii). chasm-trap view (all 9 months)",
+            ok_e2,
+            f"months={len(cube_e2_map)}/9, trips={sum(v[0] for v in cube_e2_map.values()):,}, complaints={sum(v[1] for v in cube_e2_map.values()):,}",
         )
     )
 

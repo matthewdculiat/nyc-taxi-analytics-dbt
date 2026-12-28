@@ -13,14 +13,16 @@ Every cube, measure, dimension, and date bound below is derived directly from th
 
 ## Cubes & Grain
 
-All four cubes are standalone (not joined). Every NLQ query must select measures and dimensions from a single cube.
+The NLQ chat translator queries the first four standalone cubes (one cube per query). A conformed `months` dimension cube and a `trips_and_complaints_by_month` multi-fact view are also defined in Cube to demonstrate safe multi-fact joins without a chasm trap (excluded from the NLQ chat catalog).
 
-| Cube | Title | Source Table (`nlq.duckdb`) | Rows | Grain (1 row per) |
-| :--- | :--- | :--- | ---: | :--- |
-| `monthly_trend` | Monthly Trip & Complaint Trend | `fct_monthly_trend` | 9 | `month` |
-| `trips` | Trips by Month and Hour | `fct_trips_by_month_hour` | 3,456 | `month`, `hour_of_day`, `day_type`, `service`, `zone_relation` |
-| `trips_daily` | Daily Trips by Zone Relation | `fct_trips_by_day_zone` | 52,020 | `trip_date`, `service`, `zone_relation`, `hour_of_day` |
-| `complaints_by_borough` | 311 Complaints by Borough and Month | `fct_complaints_by_borough_month` | 54 | `borough`, `month` |
+| Cube / View | Type | Title | Source (`nlq.duckdb`) | Rows | Grain (1 row per) |
+| :--- | :--- | :--- | :--- | ---: | :--- |
+| `monthly_trend` | cube | Monthly Trip & Complaint Trend | `fct_monthly_trend` | 9 | `month` |
+| `trips` | cube | Trips by Month and Hour | `fct_trips_by_month_hour` | 3,456 | `month`, `hour_of_day`, `day_type`, `service`, `zone_relation` |
+| `trips_daily` | cube | Daily Trips by Zone Relation | `fct_trips_by_day_zone` | 52,020 | `trip_date`, `service`, `zone_relation`, `hour_of_day` |
+| `complaints_by_borough` | cube | 311 Complaints by Borough and Month | `fct_complaints_by_borough_month` | 54 | `borough`, `month` |
+| `months` | cube | Months *(conformed dimension)* | `SELECT DISTINCT month FROM fct_monthly_trend` | 9 | `month` (`primary_key: true`) |
+| `trips_and_complaints_by_month` | view | Trips and 311 Complaints by Month | `months` + `trips` + `complaints_by_borough` | 9 | `month` |
 
 ## Measures
 
@@ -59,6 +61,13 @@ All four cubes are standalone (not joined). Every NLQ query must select measures
 | Measure | Title | Type | Formula / SQL | Plain-English Definition |
 | :--- | :--- | :--- | :--- | :--- |
 | `complaints_by_borough.complaint_count` | Complaint Count | `sum` | `SUM(complaint_count)` | Total number of NYC 311 taxi and for-hire vehicle complaints. |
+
+### `months` & `trips_and_complaints_by_month` (Chasm-Trap Prevention)
+
+- **`months`** ([`months.yml`](cube/model/cubes/months.yml)): Conformed calendar-month dimension (`SELECT DISTINCT month FROM fct_monthly_trend`) with `month` marked `primary_key: true`. Both `trips` and `complaints_by_borough` declare composite `primary_key: true` dimensions (`row_key`, `public: false`) and `many_to_one` joins to `months` on `{CUBE}.month = {months}.month`.
+- **`trips_and_complaints_by_month`** ([`trips_and_complaints_by_month.yml`](cube/model/views/trips_and_complaints_by_month.yml)): Multi-fact view exposing `months.month`, `trips.total_trips`, and `complaints_by_borough.complaint_count`. Excluded from the NLQ chat catalog so the translator remains on the original four standalone cubes.
+
+> **Why a naive join causes a chasm trap:** `fct_trips_by_month_hour` has **384** rows for January 2025 (24 hours × 2 day types × 2 services × 4 zone relations) and `fct_complaints_by_borough_month` has **6** rows (6 boroughs). Joining them directly on `month` produces `384 × 6 = 2,304` rows, inflating `SUM(trips)` **6×** (`143,223,636` vs. `23,870,606`) and `SUM(complaint_count)` **384×** (`821,760` vs. `2,140`). When querying `trips_and_complaints_by_month`, Cube 1.8.44 avoids the Cartesian explosion by generating two separate CTEs (`cte_0` for `trips` joined to `months`, `cte_1` for `complaints_by_borough` joined to `months`), aggregating each fact to `month` first, and stitching them via `LEFT JOIN` onto the distinct union of month keys.
 
 ## Dimensions
 

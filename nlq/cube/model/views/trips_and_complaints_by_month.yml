@@ -1,0 +1,17 @@
+views:
+  - name: trips_and_complaints_by_month
+    title: Trips and 311 Complaints by Month
+    description: >-
+      Multi-fact view combining monthly trips (from trips) and monthly 311
+      complaints (from complaints_by_borough) through the conformed months
+      dimension without chasm-trap inflation.
+    cubes:
+      - join_path: months
+        includes:
+          - month
+      - join_path: trips
+        includes:
+          - total_trips
+      - join_path: complaints_by_borough
+        includes:
+          - complaint_count

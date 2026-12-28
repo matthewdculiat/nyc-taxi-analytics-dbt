@@ -49,6 +49,9 @@ VALID_GRANULARITIES = frozenset(
     {"second", "minute", "hour", "day", "week", "month", "quarter", "year"}
 )
 
+# Keep NLQ chat scoped to the original 4 standalone cubes (exclude conformed dim & views).
+NLQ_EXCLUDED_CUBES = frozenset({"months", "trips_and_complaints_by_month"})
+
 
 class CubeConnectionError(RuntimeError):
     """Raised when the local Cube API cannot be reached."""
@@ -649,6 +652,8 @@ class SemanticTranslator:
 
         for cube in meta.get("cubes", []):
             if cube.get("public") is False:
+                continue
+            if cube.get("type") == "view" or cube["name"] in NLQ_EXCLUDED_CUBES:
                 continue
             cube_name = cube["name"]
             cube_title = cube.get("title") or cube_name

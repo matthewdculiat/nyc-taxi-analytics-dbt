@@ -10,11 +10,22 @@ cubes:
       ride service, and Manhattan Congestion Relief Zone relation.
     sql_table: fct_trips_by_month_hour
 
+    joins:
+      - name: months
+        relationship: many_to_one
+        sql: "{CUBE}.month = {months}.month"
+
     dimensions:
+      - name: row_key
+        sql: "CAST({CUBE}.month AS VARCHAR) || '|' || CAST({CUBE}.hour_of_day AS VARCHAR) || '|' || {CUBE}.day_type || '|' || {CUBE}.service || '|' || {CUBE}.zone_relation"
+        type: string
+        primary_key: true
+        public: false
+
       - name: month
         title: Month
         description: Calendar month of the trip (first day of the month across Q1 2023, Q1 2024, and Q1 2025).
-        sql: "CAST(month AS TIMESTAMP)"
+        sql: "CAST({CUBE}.month AS TIMESTAMP)"
         type: time
 
       - name: hour_of_day
