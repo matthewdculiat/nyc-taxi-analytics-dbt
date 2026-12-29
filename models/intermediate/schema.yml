@@ -1,0 +1,13 @@
+version: 2
+
+models:
+  - name: int_trips_by_borough_month
+    description: "Yellow + FHVHV pickup trip counts aggregated by pickup borough and month."
+    columns:
+      - name: borough
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_borough')
+                field: borough

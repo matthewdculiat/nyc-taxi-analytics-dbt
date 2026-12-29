@@ -115,7 +115,7 @@ flowchart LR
 
 ## Data quality
 
-`dbt build` runs **11 models** (6 views, 5 mart tables), **1 seed**, and **63 data tests** (`Done. PASS=75 WARN=0 ERROR=0 SKIP=0 NO-OP=0 TOTAL=75`) to check:
+`dbt build` runs **12 models** (6 views, 6 mart tables), **2 seeds**, and **71 data tests** (`Done. PASS=85 WARN=0 ERROR=0 SKIP=0 NO-OP=0 TOTAL=85`) to check:
 
 - **Keys and uniqueness:** `not_null` and `unique` on true keys (`stg_taxi_zones.location_id`, `stg_311_complaints.complaint_id`, `fct_monthly_trend.month`), composite-key uniqueness on `fct_trips_by_month_hour` and `fct_trips_by_day_zone`, and singular uniqueness checks on the complaint marts.
 - **Referential integrity:** `relationships` checks that Yellow and FHVHV pickup/dropoff `location_id`s match `stg_taxi_zones.location_id`.
@@ -137,7 +137,7 @@ Every mart has one explicit grain (what one row stands for), enforced by composi
 | `fct_complaints_by_type_hour` | `year` × `complaint_type` × `hour_of_day` | — |
 
 - **Chasm-trap prevention:** Trips (384 rows per month) and complaints (6 rows per month) are never joined row-to-row on `month`, which would inflate January 2025 trips 6× (`143,223,636` vs. `23,870,606`). Each fact is aggregated to `month` first, then joined 1-to-1 through a conformed `months` dimension in Cube (see [`nlq/GLOSSARY.md`](nlq/GLOSSARY.md)).
-- **Conformed dimensions:** `month` and `borough` use one shared set of keys across marts; borough labels are normalized in SQL so trips and complaints match.
+- **Conformed dimensions:** `month` and `borough` use one shared set of keys across marts; `dim_borough` (backed by `seeds/boroughs.csv`) holds the canonical borough list, and `relationships` tests enforce that both `int_trips_by_borough_month` and `fct_complaints_by_borough_month` match it.
 - **Non-additive metrics:** Ratios and averages are stored as their parts and divided at query time. `complaints_per_100k_trips` is `sum(complaints) / sum(trips)`, never an average of monthly ratios, and average trip duration is trip-weighted (January 2025: `17.76` min weighted vs. `18.12` min from a plain average of rows).
 - **Tests that are proven to fail:** The monthly reconciliation test was checked by temporarily adding `+ 1` to the totals (9 failing rows) before being restored, so a passing result is meaningful.
 

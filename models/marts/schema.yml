@@ -1,12 +1,28 @@
 version: 2
 
 models:
+  - name: dim_borough
+    description: "Conformed borough dimension backed by seeds/boroughs.csv."
+    columns:
+      - name: borough_key
+        data_tests:
+          - not_null
+          - unique
+      - name: borough
+        data_tests:
+          - not_null
+          - unique
+
   - name: fct_complaints_by_borough_month
     description: "NYC 311 taxi/FHV complaints joined to Yellow + FHVHV pickup trip counts at borough + month grain."
     columns:
       - name: borough
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_borough')
+                field: borough
       - name: month
         data_tests:
           - not_null
