@@ -1,4 +1,4 @@
-"""Reconcile January 2025 mart metrics between local DuckDB and BigQuery.
+"""Reconcile all 9 analysis months' mart metrics between local DuckDB and BigQuery.
 
 Asserts exact equality (duckdb == bigquery) with zero adjustments.
 """
@@ -16,26 +16,50 @@ DUCKDB_PATH = REPO_ROOT / "data" / "nyc_taxi.duckdb"
 BQ_DATASET = "nyc_taxi_dbt"
 BQ_LOCATION = "US"
 
+ANALYSIS_MONTHS = (
+    "2023-01-01",
+    "2023-02-01",
+    "2023-03-01",
+    "2024-01-01",
+    "2024-02-01",
+    "2024-03-01",
+    "2025-01-01",
+    "2025-02-01",
+    "2025-03-01",
+)
+
 CHECKS = [
     (
         "fct_monthly_trend",
-        "total_trips",
-        "select total_trips from {tbl} where month = date '2025-01-01'",
-    ),
+        f"total_trips ({month})",
+        f"select total_trips from {{tbl}} where month = date '{month}'",
+    )
+    for month in ANALYSIS_MONTHS
+] + [
     (
         "fct_complaints_by_borough_month",
         "SUM(total_trips)",
-        "select sum(total_trips) from {tbl} where month = date '2025-01-01'",
+        "select sum(total_trips) from {tbl}",
     ),
     (
         "fct_complaints_by_borough_month",
         "SUM(complaint_count)",
-        "select sum(complaint_count) from {tbl} where month = date '2025-01-01'",
+        "select sum(complaint_count) from {tbl}",
+    ),
+    (
+        "fct_complaints_by_borough_month",
+        "row_count",
+        "select count(*) from {tbl}",
     ),
     (
         "fct_trips_by_month_hour",
         "row_count",
-        "select count(*) from {tbl} where month = date '2025-01-01'",
+        "select count(*) from {tbl}",
+    ),
+    (
+        "fct_trips_by_day_zone",
+        "row_count",
+        "select count(*) from {tbl}",
     ),
 ]
 

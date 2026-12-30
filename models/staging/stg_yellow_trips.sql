@@ -1,3 +1,11 @@
+{% if target.type == 'bigquery' %}
+select
+    cast(tpep_pickup_datetime as {{ dbt.type_timestamp() }}) as pickup_datetime,
+    cast(tpep_dropoff_datetime as {{ dbt.type_timestamp() }}) as dropoff_datetime,
+    cast(PULocationID as {{ dbt.type_int() }}) as pickup_location_id,
+    cast(DOLocationID as {{ dbt.type_int() }}) as dropoff_location_id
+from {{ source('nyc_tlc', 'yellow_trips') }}
+{% else %}
 select
     cast(VendorID as {{ dbt.type_int() }}) as vendor_id,
     cast(tpep_pickup_datetime as {{ dbt.type_timestamp() }}) as pickup_datetime,
@@ -20,3 +28,4 @@ select
     cast(Airport_fee as {{ dbt.type_float() }}) as airport_fee,
     cast(cbd_congestion_fee as {{ dbt.type_float() }}) as cbd_congestion_fee
 from {{ source('nyc_tlc', 'yellow_trips') }}
+{% endif %}

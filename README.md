@@ -165,7 +165,7 @@ python3 -c "import duckdb; con = duckdb.connect('data/nyc_taxi.duckdb', read_onl
 
 ## Running on BigQuery
 
-The same dbt project also builds on BigQuery using the free sandbox (no billing required). To stay well under the sandbox's 10 GiB storage limit, the BigQuery target loads one month of raw data (January 2025) into `nyc_taxi_raw` and builds models into `nyc_taxi_dbt`. GitHub Actions CI continues to run DuckDB only.
+The same dbt project also builds all 9 analysis months (Q1 2023, Q1 2024, Q1 2025) on BigQuery using the free sandbox (no billing required). Because downstream models, marts, and tests only use 4 trip columns (`pickup_datetime`, `dropoff_datetime`, `pickup_location_id`, `dropoff_location_id`), the loader projects only those 4 columns from the local Yellow and FHVHV Parquet files into `nyc_taxi_raw`—keeping total storage under the sandbox's 10 GB limit while building the exact same marts into `nyc_taxi_dbt`. GitHub Actions CI continues to run DuckDB only.
 
 ```bash
 # 1. Install BigQuery dependencies into your existing venv
@@ -175,15 +175,15 @@ pip install -r requirements-bigquery.txt
 gcloud auth application-default login
 export GCP_PROJECT=<your-gcp-project-id>
 
-# 3. Load January 2025 raw Parquet/CSV files from data/ into BigQuery (nyc_taxi_raw)
+# 3. Load all 9 months of raw Parquet (4 used trip columns) and CSV files into BigQuery (nyc_taxi_raw)
 python3 scripts/load_raw_to_bigquery.py
 
 # 4. Seed and build/test all models against BigQuery
 dbt seed --target bigquery
 dbt build --target bigquery
 
-# 5. Reconcile January 2025 mart metrics between local DuckDB and BigQuery
-python3 scripts/reconcile_bigquery_jan2025.py
+# 5. Reconcile all 9 months' mart metrics between local DuckDB and BigQuery
+python3 scripts/reconcile_bigquery.py
 ```
 
 ## Natural-Language Query Layer (Cube.dev + Gemini)

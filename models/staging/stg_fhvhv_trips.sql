@@ -1,3 +1,11 @@
+{% if target.type == 'bigquery' %}
+select
+    cast(pickup_datetime as {{ dbt.type_timestamp() }}) as pickup_datetime,
+    cast(dropoff_datetime as {{ dbt.type_timestamp() }}) as dropoff_datetime,
+    cast(PULocationID as {{ dbt.type_int() }}) as pickup_location_id,
+    cast(DOLocationID as {{ dbt.type_int() }}) as dropoff_location_id
+from {{ source('nyc_tlc', 'fhvhv_trips') }}
+{% else %}
 select
     cast(hvfhs_license_num as {{ dbt.type_string() }}) as hvfhs_license_num,
     cast(dispatching_base_num as {{ dbt.type_string() }}) as dispatching_base_num,
@@ -25,3 +33,4 @@ select
     cast(wav_match_flag as {{ dbt.type_string() }}) as wav_match_flag,
     cast(cbd_congestion_fee as {{ dbt.type_float() }}) as cbd_congestion_fee
 from {{ source('nyc_tlc', 'fhvhv_trips') }}
+{% endif %}
