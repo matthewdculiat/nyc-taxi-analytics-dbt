@@ -2,7 +2,7 @@
     {%- set control_group = var('control_group', 'all_outside') -%}
     {%- set prefix = (table_alias ~ '.') if table_alias else '' -%}
     {%- if control_group == 'all_outside' -%}
-        sum({{ prefix }}trips) filter (where {{ prefix }}zone_relation = 'outside')
+        sum(case when {{ prefix }}zone_relation = 'outside' then {{ prefix }}trips else 0 end)
     {%- elif control_group == 'manhattan_outside' -%}
         sum({{ prefix }}manhattan_outside_trips)
     {%- else -%}

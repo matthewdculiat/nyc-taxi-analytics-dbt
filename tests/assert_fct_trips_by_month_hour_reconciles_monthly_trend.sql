@@ -4,7 +4,7 @@ with hour_totals as (
         sum(trips) as hour_mart_trips
     from {{ ref('fct_trips_by_month_hour') }}
     where month in (
-        {% for m in var("analysis_months") %}
+        {% for m in active_analysis_months() %}
         cast('{{ m }}' as date){% if not loop.last %},{% endif %}
         {% endfor %}
     )
@@ -17,7 +17,7 @@ monthly_totals as (
         total_trips
     from {{ ref('fct_monthly_trend') }}
     where month in (
-        {% for m in var("analysis_months") %}
+        {% for m in active_analysis_months() %}
         cast('{{ m }}' as date){% if not loop.last %},{% endif %}
         {% endfor %}
     )

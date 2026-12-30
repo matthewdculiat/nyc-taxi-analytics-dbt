@@ -1,9 +1,8 @@
 with expected_months as (
-    select unnest(array[
-        {% for m in var("analysis_months") %}
-        cast('{{ m }}' as date){% if not loop.last %},{% endif %}
-        {% endfor %}
-    ]) as month
+    {% for m in active_analysis_months() %}
+    select cast('{{ m }}' as date) as month
+    {% if not loop.last %}union all{% endif %}
+    {% endfor %}
 ),
 
 actual_months as (

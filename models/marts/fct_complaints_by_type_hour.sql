@@ -1,8 +1,8 @@
 with complaints as (
     select
-        cast(extract(year from created_datetime) as integer) as year,
+        cast(extract(year from created_datetime) as {{ dbt.type_int() }}) as year,
         complaint_type,
-        cast(extract(hour from created_datetime) as integer) as hour_of_day,
+        cast(extract(hour from created_datetime) as {{ dbt.type_int() }}) as hour_of_day,
         count(*) as complaint_count
     from {{ ref('stg_311_complaints') }}
     group by 1, 2, 3

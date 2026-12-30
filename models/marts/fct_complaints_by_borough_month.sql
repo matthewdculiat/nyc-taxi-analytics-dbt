@@ -10,7 +10,7 @@ with complaints as (
             when 'STATEN ISLAND' then 'Staten Island'
             else trim(borough)
         end as borough,
-        cast(date_trunc('month', created_datetime) as date) as month,
+        cast({{ dbt.date_trunc('month', 'created_datetime') }} as date) as month,
         count(*) as complaint_count
     from {{ ref('stg_311_complaints') }}
     group by 1, 2

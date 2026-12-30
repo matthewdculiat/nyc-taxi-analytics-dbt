@@ -5,3 +5,10 @@ nyc_taxi_analytics:
       type: duckdb
       path: data/nyc_taxi.duckdb
       threads: 4
+    bigquery:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT', '') }}"
+      dataset: nyc_taxi_dbt
+      location: US
+      threads: 4

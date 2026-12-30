@@ -6,7 +6,7 @@ with trips as (
         sum(total_trips) as total_trips
     from {{ ref('int_trips_by_borough_month') }}
     where trip_month in (
-        {% for m in var("analysis_months") %}
+        {% for m in active_analysis_months() %}
         cast('{{ m }}' as date){% if not loop.last %},{% endif %}
         {% endfor %}
     )
@@ -15,18 +15,21 @@ with trips as (
 
 complaints as (
     select
-        cast(date_trunc('month', created_datetime) as date) as month,
+        cast({{ dbt.date_trunc('month', 'created_datetime') }} as date) as month,
         count(*) as total_complaints,
-        count(*) filter (
-            where complaint_type in (
-                'For Hire Vehicle Complaint',
-                'For Hire Vehicle Report',
-                'FHV Licensee Complaint'
-            )
+        sum(
+            case
+                when complaint_type in (
+                    'For Hire Vehicle Complaint',
+                    'For Hire Vehicle Report',
+                    'FHV Licensee Complaint'
+                ) then 1
+                else 0
+            end
         ) as fhv_complaints
     from {{ ref('stg_311_complaints') }}
-    where cast(date_trunc('month', created_datetime) as date) in (
-        {% for m in var("analysis_months") %}
+    where cast({{ dbt.date_trunc('month', 'created_datetime') }} as date) in (
+        {% for m in active_analysis_months() %}
         cast('{{ m }}' as date){% if not loop.last %},{% endif %}
         {% endfor %}
     )
@@ -35,12 +38,12 @@ complaints as (
 
 select
     t.month,
-    date_diff('day', t.month, t.month + interval '1 month') as days_in_month,
+    {{ dbt.datediff('t.month', dbt.dateadd('month', 1, 't.month'), 'day') }} as days_in_month,
     t.yellow_trips,
     t.fhvhv_trips,
     t.total_trips,
     round(
-        t.total_trips * 1.0 / nullif(date_diff('day', t.month, t.month + interval '1 month'), 0),
+        t.total_trips * 1.0 / nullif({{ dbt.datediff('t.month', dbt.dateadd('month', 1, 't.month'), 'day') }}, 0),
         0
     ) as trips_per_day,
     coalesce(c.total_complaints, 0) as total_complaints,

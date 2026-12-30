@@ -2,6 +2,7 @@ version: 2
 
 sources:
   - name: nyc_tlc
+    schema: "{{ 'nyc_taxi_raw' if target.type == 'bigquery' else 'nyc_tlc' }}"
     description: "Raw NYC TLC trip Parquet files and taxi zone lookup CSV in data/."
     tables:
       - name: yellow_trips
@@ -18,6 +19,7 @@ sources:
           external_location: "read_csv_auto('data/taxi_zone_lookup.csv', header=true)"
 
   - name: nyc_311
+    schema: "{{ 'nyc_taxi_raw' if target.type == 'bigquery' else 'nyc_311' }}"
     description: "Filtered NYC 311 taxi/FHV service requests exported from Socrata (erm2-nwe9)."
     tables:
       - name: taxi_complaints

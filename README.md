@@ -163,6 +163,29 @@ dbt compile --select congestion_did_pooled parallel_trends_placebo --vars '{cont
 python3 -c "import duckdb; con = duckdb.connect('data/nyc_taxi.duckdb', read_only=True); con.sql(open('target/compiled/nyc_taxi_analytics/analyses/congestion_did_pooled.sql').read()).show(max_width=250)"
 ```
 
+## Running on BigQuery
+
+The same dbt project also builds on BigQuery using the free sandbox (no billing required). To stay well under the sandbox's 10 GiB storage limit, the BigQuery target loads one month of raw data (January 2025) into `nyc_taxi_raw` and builds models into `nyc_taxi_dbt`. GitHub Actions CI continues to run DuckDB only.
+
+```bash
+# 1. Install BigQuery dependencies into your existing venv
+pip install -r requirements-bigquery.txt
+
+# 2. Authenticate with Application Default Credentials and set your GCP project
+gcloud auth application-default login
+export GCP_PROJECT=<your-gcp-project-id>
+
+# 3. Load January 2025 raw Parquet/CSV files from data/ into BigQuery (nyc_taxi_raw)
+python3 scripts/load_raw_to_bigquery.py
+
+# 4. Seed and build/test all models against BigQuery
+dbt seed --target bigquery
+dbt build --target bigquery
+
+# 5. Reconcile January 2025 mart metrics between local DuckDB and BigQuery
+python3 scripts/reconcile_bigquery_jan2025.py
+```
+
 ## Natural-Language Query Layer (Cube.dev + Gemini)
 
 This repo also includes a local natural-language query demo over the exported dbt marts using **Cube.dev**, **DuckDB**, **Gemini**, and **Streamlit** (zero cloud spend). Gemini translates plain-English questions into validated Cube JSON queries—never raw SQL—backed by a deterministic date guard, code-generated applied-scope display, offline unit tests, Cube-vs-SQL parity checks, and a golden-question eval suite.

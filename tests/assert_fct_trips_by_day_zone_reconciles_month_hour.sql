@@ -1,6 +1,6 @@
 with day_zone_monthly as (
     select
-        cast(date_trunc('month', trip_date) as date) as month,
+        cast({{ dbt.date_trunc('month', 'trip_date') }} as date) as month,
         sum(trips) as day_zone_trips
     from {{ ref('fct_trips_by_day_zone') }}
     group by 1

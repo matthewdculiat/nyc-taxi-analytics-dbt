@@ -25,15 +25,19 @@ select
         when pu_cz.location_id is not null and do_cz.location_id is null then 'leaving'
         else 'outside'
     end as zone_relation,
-    cast(extract(hour from t.pickup_datetime) as integer) as hour_of_day,
+    cast(extract(hour from t.pickup_datetime) as {{ dbt.type_int() }}) as hour_of_day,
     count(*) as trips,
-    count(*) filter (
-        where pu_cz.location_id is null
-          and do_cz.location_id is null
-          and pu_z.borough = 'Manhattan'
-          and do_z.borough = 'Manhattan'
-          and t.pickup_location_id not in (103, 104, 105)
-          and t.dropoff_location_id not in (103, 104, 105)
+    sum(
+        case
+            when pu_cz.location_id is null
+              and do_cz.location_id is null
+              and pu_z.borough = 'Manhattan'
+              and do_z.borough = 'Manhattan'
+              and t.pickup_location_id not in (103, 104, 105)
+              and t.dropoff_location_id not in (103, 104, 105)
+            then 1
+            else 0
+        end
     ) as manhattan_outside_trips
 from raw_trips as t
 inner join {{ ref('stg_taxi_zones') }} as pu_z
@@ -47,8 +51,8 @@ left join {{ ref('congestion_zone_ids') }} as do_cz
 where pu_z.borough is not null
   and trim(pu_z.borough) != ''
   and pu_z.borough not in ('Unknown', 'N/A')
-  and cast(date_trunc('month', t.pickup_datetime) as date) in (
-      {% for m in var("analysis_months") %}
+  and cast({{ dbt.date_trunc('month', 't.pickup_datetime') }} as date) in (
+      {% for m in active_analysis_months() %}
       cast('{{ m }}' as date){% if not loop.last %},{% endif %}
       {% endfor %}
   )
