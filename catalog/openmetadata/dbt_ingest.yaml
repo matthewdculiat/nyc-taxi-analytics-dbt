@@ -1,0 +1,22 @@
+source:
+  type: dbt
+  serviceName: nyc_taxi_bigquery
+  sourceConfig:
+    config:
+      type: DBT
+      dbtConfigSource:
+        dbtConfigType: local
+        dbtManifestFilePath: ${DBT_PROJECT_DIR}/target/manifest.json
+        dbtCatalogFilePath: ${DBT_PROJECT_DIR}/target/catalog.json
+        dbtRunResultsFilePath: ${DBT_PROJECT_DIR}/target/run_results.json
+      dbtUpdateDescriptions: true
+      includeTags: true
+sink:
+  type: metadata-rest
+  config: {}
+workflowConfig:
+  openMetadataServerConfig:
+    hostPort: http://localhost:8585/api
+    authProvider: openmetadata
+    securityConfig:
+      jwtToken: ${OM_JWT_TOKEN}

@@ -186,6 +186,31 @@ dbt build --target bigquery
 python3 scripts/reconcile_bigquery.py
 ```
 
+## Data catalog (OpenMetadata)
+
+The BigQuery tables (`nyc_taxi_raw` and `nyc_taxi_dbt`) and dbt metadata (model descriptions, lineage, and test results) can be cataloged locally in **OpenMetadata 2.1** using the configs in [`catalog/openmetadata/`](catalog/openmetadata/). Because `openmetadata-ingestion` requires **Python 3.10+**, install it in its own virtual environment outside this repo. GitHub Actions CI does not run OpenMetadata ingestion.
+
+```bash
+# 1. Start OpenMetadata 2.1 locally in Docker using the compose file from the official 2.1.0 release
+#    (UI at http://localhost:8585; copy the JWT token from the ingestion bot)
+
+# 2. Install the ingestion CLI in a separate Python 3.10+ venv outside this repo
+python3 -m venv ~/openmetadata-ingest/.venv
+source ~/openmetadata-ingest/.venv/bin/activate
+pip install -r requirements-openmetadata.txt
+
+# 3. Generate dbt docs and test results on the BigQuery target (in your dbt venv)
+dbt docs generate --target bigquery
+dbt test --target bigquery
+
+# 4. Set env vars and ingest BigQuery metadata first, then dbt metadata (in the ingestion venv)
+export GCP_PROJECT=<your-gcp-project-id>
+export OM_JWT_TOKEN=<ingestion-bot-jwt-token>
+export DBT_PROJECT_DIR="$(pwd)"
+metadata ingest -c catalog/openmetadata/bigquery_metadata.yaml
+metadata ingest -c catalog/openmetadata/dbt_ingest.yaml
+```
+
 ## Natural-Language Query Layer (Cube.dev + Gemini)
 
 This repo also includes a local natural-language query demo over the exported dbt marts using **Cube.dev**, **DuckDB**, **Gemini**, and **Streamlit** (zero cloud spend). Gemini translates plain-English questions into validated Cube JSON queries—never raw SQL—backed by a deterministic date guard, code-generated applied-scope display, offline unit tests, Cube-vs-SQL parity checks, and a golden-question eval suite.

@@ -1,0 +1,27 @@
+source:
+  type: bigquery
+  serviceName: nyc_taxi_bigquery
+  serviceConnection:
+    config:
+      type: BigQuery
+      credentials:
+        gcpConfig:
+          type: gcp_adc
+          projectId: ${GCP_PROJECT}
+      includePolicyTags: false
+  sourceConfig:
+    config:
+      type: DatabaseMetadata
+      schemaFilterPattern:
+        includes:
+          - ^nyc_taxi_raw$
+          - ^nyc_taxi_dbt$
+sink:
+  type: metadata-rest
+  config: {}
+workflowConfig:
+  openMetadataServerConfig:
+    hostPort: http://localhost:8585/api
+    authProvider: openmetadata
+    securityConfig:
+      jwtToken: ${OM_JWT_TOKEN}

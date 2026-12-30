@@ -1,0 +1,1 @@
+openmetadata-ingestion[bigquery,dbt]==2.1.0.2
