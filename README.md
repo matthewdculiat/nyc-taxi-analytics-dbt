@@ -33,7 +33,7 @@ Comparing weekdays (`Jan 5–Mar 31`) in Q1 2025 vs. Q1 2024 (real) against Q1 2
 
 - **`seeds` + `ref()`:** [`seeds/congestion_zone_ids.csv`](seeds/congestion_zone_ids.csv) defines the 38-zone Manhattan Congestion Relief Zone allowlist, referenced via `ref('congestion_zone_ids')` in downstream models.
 - **Custom generic test:** [`tests/generic/unique_combination_of_columns.sql`](tests/generic/unique_combination_of_columns.sql) enforces composite-key uniqueness in [`models/marts/schema.yml`](models/marts/schema.yml) (`fct_trips_by_month_hour` and `fct_trips_by_day_zone`).
-- **Singular reconciliation tests:** [`tests/`](tests/) includes 8 singular SQL assertions checking exact month coverage, valid hour/month bounds, `manhattan_outside_trips` invariants, complaint-mart uniqueness, and trip-count reconciliation across marts (`assert_fct_trips_by_day_zone_reconciles_month_hour.sql`, `assert_fct_trips_by_month_hour_reconciles_monthly_trend.sql`).
+- **Singular reconciliation tests:** [`tests/`](tests/) includes 10 singular SQL assertions checking exact month coverage, valid hour/month bounds, `manhattan_outside_trips` invariants, complaint-mart uniqueness, intermediate month scope, and trip-count reconciliation across marts (`assert_fct_trips_by_day_zone_reconciles_month_hour.sql`, `assert_fct_trips_by_month_hour_reconciles_monthly_trend.sql`).
 - **`var`-driven scope & controls:** `analysis_months` in [`dbt_project.yml`](dbt_project.yml) scopes models to the nine target months (`2023-01-01`–`2023-03-01`, `2024-01-01`–`2024-03-01`, `2025-01-01`–`2025-03-01`), and `control_group` (`all_outside` default or `manhattan_outside`) switches the DiD control via [`macros/did_outside_trips_expr.sql`](macros/did_outside_trips_expr.sql).
 - **`analyses/` for reproducible SQL:** [`analyses/congestion_did_pooled.sql`](analyses/congestion_did_pooled.sql), [`analyses/congestion_did_weekly.sql`](analyses/congestion_did_weekly.sql), [`analyses/parallel_trends_placebo.sql`](analyses/parallel_trends_placebo.sql), and [`analyses/parallel_trends_placebo_weekly.sql`](analyses/parallel_trends_placebo_weekly.sql) compute the 2025-vs-2024 and 2024-vs-2023 placebo DiD estimates from `fct_trips_by_day_zone`.
 - **`union_by_name` for schema drift:** [`models/staging/sources.yml`](models/staging/sources.yml) reads monthly Parquet files with `read_parquet(..., union_by_name=true)` so DuckDB reconciles schema changes across years (such as `2023-01`'s lowercase `airport_fee` and `BIGINT`/`DOUBLE` types vs. `Airport_fee` from `2023-02` onward, and `cbd_congestion_fee` added in `2025`).
@@ -115,11 +115,12 @@ flowchart LR
 
 ## Data quality
 
-`dbt build` runs **12 models** (6 views, 6 mart tables), **2 seeds**, and **71 data tests** (`Done. PASS=85 WARN=0 ERROR=0 SKIP=0 NO-OP=0 TOTAL=85`) to check:
+`dbt build` runs **12 models** (6 views, 6 mart tables), **2 seeds**, and **72 data tests** (`Done. PASS=86 WARN=0 ERROR=0 SKIP=0 NO-OP=0 TOTAL=86`) to check:
 
 - **Keys and uniqueness:** `not_null` and `unique` on true keys (`stg_taxi_zones.location_id`, `stg_311_complaints.complaint_id`, `fct_monthly_trend.month`), composite-key uniqueness on `fct_trips_by_month_hour` and `fct_trips_by_day_zone`, and singular uniqueness checks on the complaint marts.
 - **Referential integrity:** `relationships` checks that Yellow and FHVHV pickup/dropoff `location_id`s match `stg_taxi_zones.location_id`.
 - **Accepted values and bounds:** `accepted_values` on `complaint_type` (across the 9 TLC complaint/report types), `day_type`, `service`, and `zone_relation`, plus valid hour (`0–23`) and month checks.
+- **Intermediate scope:** `int_trips_by_borough_month` filters trips to `analysis_months`, enforced by `assert_int_trips_by_borough_month_in_analysis_months.sql`.
 - **Cross-mart reconciliation:** Singular tests confirm that total trips in `fct_trips_by_day_zone` reconcile to `fct_trips_by_month_hour`, and `fct_trips_by_month_hour` reconciles to `fct_monthly_trend` across `analysis_months`.
 
 Staging row counts run slightly higher than downstream marts (for example, Jan 2025 Yellow is `3,475,234` in `stg_yellow_trips` vs. `3,465,713` in `int_trips_by_borough_month` / `fct_monthly_trend`) because downstream models exclude `Unknown` / `N/A` pickup zones and out-of-range pickup timestamps.

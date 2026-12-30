@@ -26,4 +26,9 @@ inner join {{ ref('stg_taxi_zones') }} as z
 where z.borough is not null
   and trim(z.borough) != ''
   and z.borough not in ('Unknown', 'N/A')
+  and cast(date_trunc('month', t.pickup_datetime) as date) in (
+      {% for m in var("analysis_months") %}
+      cast('{{ m }}' as date){% if not loop.last %},{% endif %}
+      {% endfor %}
+  )
 group by 1, 2
