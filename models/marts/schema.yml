@@ -5,10 +5,12 @@ models:
     description: "Conformed borough dimension backed by seeds/boroughs.csv."
     columns:
       - name: borough_key
+        description: "Lowercase canonical borough key from seeds/boroughs.csv."
         data_tests:
           - not_null
           - unique
       - name: borough
+        description: "Canonical borough name from seeds/boroughs.csv."
         data_tests:
           - not_null
           - unique
@@ -17,6 +19,7 @@ models:
     description: "NYC 311 taxi/FHV complaints joined to Yellow + FHVHV pickup trip counts at borough + month grain."
     columns:
       - name: borough
+        description: "Standardized borough name from stg_311_complaints (blank or 'UNSPECIFIED' mapped to 'Unspecified')."
         data_tests:
           - not_null
           - relationships:
@@ -24,41 +27,84 @@ models:
                 to: ref('dim_borough')
                 field: borough
       - name: month
+        description: "Calendar month start date truncated from created_datetime."
         data_tests:
           - not_null
       - name: complaint_count
+        description: "Count of 311 complaint rows in stg_311_complaints for the borough and month."
         data_tests:
           - not_null
+      - name: yellow_trips
+        description: "Yellow taxi pickup trip count from int_trips_by_borough_month for the borough and month (null if no matching trip row)."
+      - name: fhvhv_trips
+        description: "FHVHV pickup trip count from int_trips_by_borough_month for the borough and month (null if no matching trip row)."
+      - name: total_trips
+        description: "Combined Yellow and FHVHV pickup trip count from int_trips_by_borough_month for the borough and month (null if no matching trip row)."
+      - name: complaints_per_10k_trips
+        description: "Complaint count per 10,000 total_trips, rounded to 2 decimal places (null when total_trips is 0 or null)."
 
   - name: fct_complaints_by_type_hour
     description: "NYC 311 taxi/FHV complaints by year, complaint_type, and hour of day joined to Yellow + FHVHV pickup volume."
     columns:
       - name: year
+        description: "Calendar year extracted from created_datetime."
         data_tests:
           - not_null
       - name: complaint_type
+        description: "311 complaint_type value from stg_311_complaints."
         data_tests:
           - not_null
       - name: hour_of_day
+        description: "Hour of day (0-23) extracted from created_datetime."
         data_tests:
           - not_null
       - name: complaint_count
+        description: "Count of 311 complaint rows for the year, complaint_type, and hour_of_day."
         data_tests:
           - not_null
+      - name: yellow_trips
+        description: "Yellow taxi pickup trip count from int_trips_by_hour for the matching year and hour (null if no matching trip row)."
+      - name: fhvhv_trips
+        description: "FHVHV pickup trip count from int_trips_by_hour for the matching year and hour (null if no matching trip row)."
+      - name: total_trips
+        description: "Combined Yellow and FHVHV pickup trip count from int_trips_by_hour for the matching year and hour (null if no matching trip row)."
+      - name: matching_trips
+        description: "Trip count matched to complaint_type: fhvhv_trips for 'For Hire Vehicle Complaint', yellow_trips for 'Taxi Complaint', otherwise total_trips."
+      - name: complaints_per_100k_trips
+        description: "Complaint count per 100,000 total_trips, rounded to 2 decimal places (null when total_trips is 0 or null)."
+      - name: complaints_per_100k_matching_trips
+        description: "Complaint count per 100,000 matching_trips, rounded to 2 decimal places (null when matching_trips is 0 or null)."
 
   - name: fct_monthly_trend
     description: "Monthly trip volume, trips per day, 311 complaint rates per 100k trips, and matching-denominator FHV complaint rates."
     columns:
       - name: month
+        description: "Calendar month start date (trip_month from int_trips_by_borough_month) within active_analysis_months()."
         data_tests:
           - not_null
           - unique
+      - name: days_in_month
+        description: "Number of calendar days in month."
+      - name: yellow_trips
+        description: "Sum of yellow_trips from int_trips_by_borough_month for the month."
+      - name: fhvhv_trips
+        description: "Sum of fhvhv_trips from int_trips_by_borough_month for the month."
       - name: total_trips
+        description: "Sum of total_trips from int_trips_by_borough_month for the month."
         data_tests:
           - not_null
+      - name: trips_per_day
+        description: "total_trips divided by days_in_month, rounded to the nearest integer."
       - name: total_complaints
+        description: "Count of 311 complaint rows in stg_311_complaints for the month, coalesced to 0."
         data_tests:
           - not_null
+      - name: fhv_complaints
+        description: "Count of 311 complaint rows in the month with complaint_type in ('For Hire Vehicle Complaint', 'For Hire Vehicle Report', 'FHV Licensee Complaint'), coalesced to 0."
+      - name: complaints_per_100k_trips
+        description: "total_complaints per 100,000 total_trips, rounded to 2 decimal places (null when total_trips is 0)."
+      - name: fhv_complaints_per_100k_fhvhv_trips
+        description: "fhv_complaints per 100,000 fhvhv_trips, rounded to 2 decimal places (null when fhvhv_trips is 0)."
 
   - name: fct_trips_by_month_hour
     description: >-
@@ -75,36 +121,44 @@ models:
               - zone_relation
     columns:
       - name: month
+        description: "Calendar month start date truncated from pickup_datetime, filtered to active_analysis_months()."
         data_tests:
           - not_null
       - name: hour_of_day
+        description: "Hour of day (0-23) extracted from pickup_datetime."
         data_tests:
           - not_null
       - name: day_type
+        description: "Day-of-week bucket from pickup_datetime: 'weekend' for Saturday/Sunday, otherwise 'weekday'."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ["weekday", "weekend"]
       - name: service
+        description: "Trip source service: 'yellow' from stg_yellow_trips or 'fhvhv' from stg_fhvhv_trips."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ["yellow", "fhvhv"]
       - name: zone_relation
+        description: "Pickup/dropoff membership in congestion_zone_ids: 'within' (both), 'entering' (dropoff only), 'leaving' (pickup only), or 'outside' (neither)."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ["within", "entering", "leaving", "outside"]
       - name: trips
+        description: "Count of trips in the month, hour_of_day, day_type, service, and zone_relation group (excluding null, blank, 'Unknown', and 'N/A' pickup boroughs)."
         data_tests:
           - not_null
       - name: trips_per_day
+        description: "trips divided by the count of calendar days matching day_type in month, rounded to 2 decimal places."
         data_tests:
           - not_null
       - name: avg_duration_minutes
+        description: "Mean trip duration in minutes (pickup_datetime to dropoff_datetime in seconds divided by 60.0), rounded to 2 decimal places."
         data_tests:
           - not_null
 
@@ -120,26 +174,32 @@ models:
               - hour_of_day
     columns:
       - name: trip_date
+        description: "Pickup calendar date cast from pickup_datetime, filtered to active_analysis_months()."
         data_tests:
           - not_null
       - name: service
+        description: "Trip source service: 'yellow' from stg_yellow_trips or 'fhvhv' from stg_fhvhv_trips."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ["yellow", "fhvhv"]
       - name: zone_relation
+        description: "Pickup/dropoff membership in congestion_zone_ids: 'within' (both), 'entering' (dropoff only), 'leaving' (pickup only), or 'outside' (neither)."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ["within", "entering", "leaving", "outside"]
       - name: hour_of_day
+        description: "Hour of day (0-23) extracted from pickup_datetime."
         data_tests:
           - not_null
       - name: trips
+        description: "Count of trips in the trip_date, service, zone_relation, and hour_of_day group (excluding null, blank, 'Unknown', and 'N/A' pickup boroughs)."
         data_tests:
           - not_null
       - name: manhattan_outside_trips
+        description: "Count of trips where neither pickup nor dropoff is in congestion_zone_ids, both pickup and dropoff boroughs are 'Manhattan', and neither location_id is in (103, 104, 105)."
         data_tests:
           - not_null

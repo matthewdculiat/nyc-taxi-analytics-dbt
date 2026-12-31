@@ -1,10 +1,38 @@
-# NYC Taxi & FHV Congestion Pricing Analytics
+# NYC Taxi & FHV Analytics Platform (dbt, Cube, BigQuery, OpenMetadata, NLQ)
 
 [![CI](https://github.com/matthewdculiat/nyc-taxi-analytics-dbt/actions/workflows/ci.yml/badge.svg)](https://github.com/matthewdculiat/nyc-taxi-analytics-dbt/actions/workflows/ci.yml)
 
-Did NYC's January 2025 Manhattan congestion toll change taxi and app-ride (Uber/Lyft) trips into the zone? This personal learning project models ~208M public NYC TLC trip records (`207,576,704` Yellow + FHVHV rows) and NYC 311 complaints across Q1 2023, Q1 2024, and Q1 2025 using **dbt Core 1.10** and **DuckDB** (local-only, zero cloud spend).
+Ad-hoc SQL over raw trip and complaint files breaks quickly: joining facts at different grains causes chasm-trap fan-outs, ratios and averages drift when re-aggregated, local and cloud warehouses diverge, lineage stays buried in scripts, and LLM-to-SQL demos silently return wrong numbers.
+
+This personal learning portfolio project addresses those failure modes end to end on **dbt Core 1.10**:
+
+- **Governed metrics (Cube.dev):** A semantic layer defines conformed dimensions, weighted averages, and recomputed ratios once, preventing multi-fact chasm traps.
+- **Exact DuckDB & BigQuery reconciliation:** The same dbt models build locally in **DuckDB** (zero cloud spend) and on the **BigQuery** free sandbox, with automated mart-level reconciliation across all 9 analysis months.
+- **Lineage & catalog (OpenMetadata 2.1):** Local OpenMetadata ingestion combines BigQuery table metadata with dbt model docs, lineage, and test results.
+- **Natural-language query layer with evals:** A local **Streamlit + Gemini + Cube.dev** app translates plain-English questions into validated Cube JSON—never raw SQL—guarded by a deterministic date check, offline unit tests, Cube-vs-SQL parity checks, and a golden-question eval suite.
+
+The analytical case study exercises this stack on ~208M public NYC TLC trip records (`207,576,704` Yellow + FHVHV rows) and NYC 311 complaints across Q1 2023, Q1 2024, and Q1 2025 to test whether NYC's January 2025 Manhattan congestion toll changed taxi and app-ride (Uber/Lyft) trips into the zone.
 
 **Data sources:** [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) (Yellow & FHVHV monthly Parquet, Taxi Zone Lookup CSV) and [NYC 311 Service Requests](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9) (Socrata `erm2-nwe9`).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    RAW["Raw files\n(TLC Parquet, Zone CSV, 311 CSV)"]
+    WH["Warehouses\n(DuckDB local / BigQuery sandbox)"]
+    DBT["dbt Core 1.10\n(staging -> intermediate -> marts)"]
+    CUBE["Cube.dev\n(Governed Semantic Layer)"]
+    NLQ["NL Query Layer\n(Streamlit + Gemini + Evals)"]
+    OM["OpenMetadata 2.1\n(Catalog & Lineage)"]
+
+    RAW --> WH
+    WH --> DBT
+    DBT --> CUBE
+    CUBE --> NLQ
+    DBT -. "manifest, catalog, run_results" .-> OM
+    WH -. "BigQuery metadata" .-> OM
+```
 
 ## Key finding
 
